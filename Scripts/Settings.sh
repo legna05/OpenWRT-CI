@@ -33,7 +33,12 @@ echo "CONFIG_PACKAGE_luci=y" >> ./.config
 echo "CONFIG_LUCI_LANG_zh_Hans=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-theme-$WRT_THEME=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-app-$WRT_THEME=y" >> ./.config
-echo "CONFIG_PACKAGE_luci-app-$WRT_THEME-config=y" >> ./.config
+# 部分主题自带 -config 包（kucat/aurora 等），vantage 没有，
+# 它对应的是官方 AP 配对包 luci-app-vantage-aps。
+case "$WRT_THEME" in
+	vantage) echo "CONFIG_PACKAGE_luci-app-vantage-aps=y" >> ./.config ;;
+	*)       echo "CONFIG_PACKAGE_luci-app-$WRT_THEME-config=y" >> ./.config ;;
+esac
 
 #引入私有扩展配置
 if [ -f "$GITHUB_WORKSPACE/Config/PRIVATE.txt" ]; then
