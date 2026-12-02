@@ -54,6 +54,8 @@ UPDATE_PACKAGE "aurora-config" "eamonxg/luci-app-aurora-config" "master"
 # UPDATE_PACKAGE "kucat" "sirpdboy/luci-theme-kucat" "master"
 # UPDATE_PACKAGE "kucat-config" "sirpdboy/luci-app-kucat-config" "master"
 # UPDATE_PACKAGE "shadcn" "eamonxg/luci-theme-shadcn" "main"
+# 注：上游仓库只有 main 一个分支，v1.3.0 是 tag。
+# UPDATE_PACKAGE 内部用 git clone --branch，该参数同时接受分支与 tag。
 UPDATE_PACKAGE "vantage" "anothaDev/luci-theme-vantage" "v1.3.0"
 
 # UPDATE_PACKAGE "momo" "nikkinikki-org/OpenWrt-momo" "main"
