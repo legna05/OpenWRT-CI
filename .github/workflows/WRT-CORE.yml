@@ -325,62 +325,6 @@ jobs:
             ./wrt/staging_dir/host*
             ./wrt/staging_dir/tool*
 
-      # 新增：把构建缓存打包分卷后持久化到 Release（不代替 actions/cache，而是兵库）。
-      - name: Save cache to Release
-        if: ${{ !inputs.WRT_TEST && success() }}
-        env:
-          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
-          GH_REPO: ${{github.repository}}
-          REL_TAG: cache-${{env.WRT_CACHE_PREFIX}}
-        run: |
-          set -uo pipefail
-          cd ./wrt
-
-          echo "packing cache (zstd -3 -T0, split 1800M)..."
-          # 显式收集存在的路径：staging_dir/host* 若 glob 不匹配会把字面量传给 tar 而失败
-          PATHS=()
-          for p in .ccache staging_dir/host* staging_dir/tool*; do
-            [ -e "$p" ] && PATHS+=("$p")
-          done
-          if [ ${#PATHS[@]} -eq 0 ]; then
-            echo "::warning::no cache paths found, skip release upload"
-            exit 0
-          fi
-          echo "  paths: ${PATHS[*]}"
-          if ! tar -I 'zstd -3 -T0' -cf - "${PATHS[@]}" 2>/dev/null \
-               | split -b 1800M - /tmp/cache.tar.zst.part-; then
-            echo "::warning::cache packing failed, skip release upload"
-            exit 0
-          fi
-          if ! ls /tmp/cache.tar.zst.part-* >/dev/null 2>&1; then
-            echo "::warning::no cache parts produced, skip"
-            exit 0
-          fi
-          ls -lh /tmp/cache.tar.zst.part-* | sed 's/^/  /'
-
-          if ! gh release view "$REL_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
-            # --latest=false 至关重要：否则 cache release 会抢走仓库的 Latest，
-            # 导致访客下载到的是缓存包而不是固件。
-            gh release create "$REL_TAG" --repo "$GH_REPO" \
-              --title "Build cache: ${{env.WRT_CACHE_PREFIX}}" \
-              --notes "Automated build cache (ccache + staging_dir host/tool). Overwritten each successful build. Do not delete." \
-              --latest=false \
-              || { echo "::warning::cannot create cache release"; exit 0; }
-          fi
-
-          # 清掉旧分卷，避免分卷数变化后残留失效片段
-          gh release view "$REL_TAG" --repo "$GH_REPO" --json assets \
-            --jq '.assets[].name' 2>/dev/null | while read -r a; do
-              [ -n "$a" ] && gh release delete-asset "$REL_TAG" "$a" --repo "$GH_REPO" -y >/dev/null 2>&1 || true
-            done
-
-          if gh release upload "$REL_TAG" --repo "$GH_REPO" /tmp/cache.tar.zst.part-* --clobber; then
-            echo "release cache updated: $(ls /tmp/cache.tar.zst.part-* | wc -l) part(s), $(du -ch /tmp/cache.tar.zst.part-* | tail -1 | cut -f1)"
-          else
-            echo "::warning::release cache upload failed (actions/cache remains)"
-          fi
-          rm -f /tmp/cache.tar.zst.part-*
-
       - name: Machine Information
         run: |
           cd ./wrt/
@@ -444,6 +388,63 @@ jobs:
 
             内核版本：${{env.WRT_KVER}}
             插件列表：${{env.WRT_LIST}}
+
+      # 缓存上传放在固件发布之后：优先交付固件产物，
+      # cache 持久化慢几分钟不影响使用；gh 操作均容错，不影响构建结果。
+      - name: Save cache to Release
+        if: ${{ !inputs.WRT_TEST && success() }}
+        env:
+          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
+          GH_REPO: ${{github.repository}}
+          REL_TAG: cache-${{env.WRT_CACHE_PREFIX}}
+        run: |
+          set -uo pipefail
+          cd ./wrt
+
+          echo "packing cache (zstd -3 -T0, split 1800M)..."
+          # 显式收集存在的路径：staging_dir/host* 若 glob 不匹配会把字面量传给 tar 而失败
+          PATHS=()
+          for p in .ccache staging_dir/host* staging_dir/tool*; do
+            [ -e "$p" ] && PATHS+=("$p")
+          done
+          if [ ${#PATHS[@]} -eq 0 ]; then
+            echo "::warning::no cache paths found, skip release upload"
+            exit 0
+          fi
+          echo "  paths: ${PATHS[*]}"
+          if ! tar -I 'zstd -3 -T0' -cf - "${PATHS[@]}" 2>/dev/null \
+               | split -b 1800M - /tmp/cache.tar.zst.part-; then
+            echo "::warning::cache packing failed, skip release upload"
+            exit 0
+          fi
+          if ! ls /tmp/cache.tar.zst.part-* >/dev/null 2>&1; then
+            echo "::warning::no cache parts produced, skip"
+            exit 0
+          fi
+          ls -lh /tmp/cache.tar.zst.part-* | sed 's/^/  /'
+
+          if ! gh release view "$REL_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            # --latest=false 至关重要：否则 cache release 会抢走仓库的 Latest，
+            # 导致访客下载到的是缓存包而不是固件。
+            gh release create "$REL_TAG" --repo "$GH_REPO" \
+              --title "Build cache: ${{env.WRT_CACHE_PREFIX}}" \
+              --notes "Automated build cache (ccache + staging_dir host/tool). Overwritten each successful build. Do not delete." \
+              --latest=false \
+              || { echo "::warning::cannot create cache release"; exit 0; }
+          fi
+
+          # 清掉旧分卷，避免分卷数变化后残留失效片段
+          gh release view "$REL_TAG" --repo "$GH_REPO" --json assets \
+            --jq '.assets[].name' 2>/dev/null | while read -r a; do
+              [ -n "$a" ] && gh release delete-asset "$REL_TAG" "$a" --repo "$GH_REPO" -y >/dev/null 2>&1 || true
+            done
+
+          if gh release upload "$REL_TAG" --repo "$GH_REPO" /tmp/cache.tar.zst.part-* --clobber; then
+            echo "release cache updated: $(ls /tmp/cache.tar.zst.part-* | wc -l) part(s), $(du -ch /tmp/cache.tar.zst.part-* | tail -1 | cut -f1)"
+          else
+            echo "::warning::release cache upload failed (actions/cache remains)"
+          fi
+          rm -f /tmp/cache.tar.zst.part-*
 
   cache-rollover:
     name: Roll cache generations
