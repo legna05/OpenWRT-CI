@@ -173,8 +173,47 @@ jobs:
             ./wrt/staging_dir/host*
             ./wrt/staging_dir/tool*
 
+      # 新增：actions/cache 未命中时，从 Release 拉取持久化构建缓存。
+      # 背景：Actions cache 有 7 天无访问过期与 10 GB 超限驱逐，
+      #      而 Release assets 不受这两个限制，作为持久兵库。
+      # 每个 source/branch/target 组合一个独立 release（tag = cache-<cache_prefix>），
+      # 避免不同架构的缓存互相污染。
+      - name: Restore cache from Release (fallback)
+        id: cache-release
+        if: ${{ !inputs.WRT_TEST && steps.cache-restore.outputs.cache-hit != 'true' }}
+        env:
+          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
+          GH_REPO: ${{github.repository}}
+          REL_TAG: cache-${{env.WRT_CACHE_PREFIX}}
+        run: |
+          set -uo pipefail
+          mkdir -p /tmp/relcache
+
+          if ! gh release view "$REL_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "no release cache for $REL_TAG, cold build"
+            exit 0
+          fi
+
+          gh release download "$REL_TAG" --repo "$GH_REPO" \
+            --pattern 'cache.tar.zst.part-*' --dir /tmp/relcache --clobber 2>/dev/null || true
+
+          if ! ls /tmp/relcache/cache.tar.zst.part-* >/dev/null 2>&1; then
+            echo "release cache has no parts, cold build"
+            exit 0
+          fi
+
+          echo "restoring from release: $(du -sh /tmp/relcache | cut -f1)"
+          if (cd ./wrt && cat /tmp/relcache/cache.tar.zst.part-* | zstd -d -T0 | tar -xf -); then
+            echo "restored=true" >> "$GITHUB_OUTPUT"
+            du -sh ./wrt/.ccache ./wrt/staging_dir/host* ./wrt/staging_dir/tool* 2>/dev/null | sed 's/^/  /'
+          else
+            echo "::warning::release cache restore failed, falling back to cold build"
+            rm -rf ./wrt/.ccache ./wrt/staging_dir/host* ./wrt/staging_dir/tool*
+          fi
+          rm -rf /tmp/relcache
+
       - name: Prepare Restored Build Cache
-        if: ${{ !inputs.WRT_TEST && steps.cache-restore.outputs.cache-matched-key != '' }}
+        if: ${{ !inputs.WRT_TEST && (steps.cache-restore.outputs.cache-matched-key != '' || steps.cache-release.outputs.restored == 'true') }}
         run: |
           find "./wrt/staging_dir" -type d -name "stamp" -not -path "*target*" | while read -r DIR; do
             find "$DIR" -type f -exec touch {} +
@@ -285,6 +324,62 @@ jobs:
             ./wrt/.ccache
             ./wrt/staging_dir/host*
             ./wrt/staging_dir/tool*
+
+      # 新增：把构建缓存打包分卷后持久化到 Release（不代替 actions/cache，而是兵库）。
+      - name: Save cache to Release
+        if: ${{ !inputs.WRT_TEST && success() }}
+        env:
+          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
+          GH_REPO: ${{github.repository}}
+          REL_TAG: cache-${{env.WRT_CACHE_PREFIX}}
+        run: |
+          set -uo pipefail
+          cd ./wrt
+
+          echo "packing cache (zstd -3 -T0, split 1800M)..."
+          # 显式收集存在的路径：staging_dir/host* 若 glob 不匹配会把字面量传给 tar 而失败
+          PATHS=()
+          for p in .ccache staging_dir/host* staging_dir/tool*; do
+            [ -e "$p" ] && PATHS+=("$p")
+          done
+          if [ ${#PATHS[@]} -eq 0 ]; then
+            echo "::warning::no cache paths found, skip release upload"
+            exit 0
+          fi
+          echo "  paths: ${PATHS[*]}"
+          if ! tar -I 'zstd -3 -T0' -cf - "${PATHS[@]}" 2>/dev/null \
+               | split -b 1800M - /tmp/cache.tar.zst.part-; then
+            echo "::warning::cache packing failed, skip release upload"
+            exit 0
+          fi
+          if ! ls /tmp/cache.tar.zst.part-* >/dev/null 2>&1; then
+            echo "::warning::no cache parts produced, skip"
+            exit 0
+          fi
+          ls -lh /tmp/cache.tar.zst.part-* | sed 's/^/  /'
+
+          if ! gh release view "$REL_TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            # --latest=false 至关重要：否则 cache release 会抢走仓库的 Latest，
+            # 导致访客下载到的是缓存包而不是固件。
+            gh release create "$REL_TAG" --repo "$GH_REPO" \
+              --title "Build cache: ${{env.WRT_CACHE_PREFIX}}" \
+              --notes "Automated build cache (ccache + staging_dir host/tool). Overwritten each successful build. Do not delete." \
+              --latest=false \
+              || { echo "::warning::cannot create cache release"; exit 0; }
+          fi
+
+          # 清掉旧分卷，避免分卷数变化后残留失效片段
+          gh release view "$REL_TAG" --repo "$GH_REPO" --json assets \
+            --jq '.assets[].name' 2>/dev/null | while read -r a; do
+              [ -n "$a" ] && gh release delete-asset "$REL_TAG" "$a" --repo "$GH_REPO" -y >/dev/null 2>&1 || true
+            done
+
+          if gh release upload "$REL_TAG" --repo "$GH_REPO" /tmp/cache.tar.zst.part-* --clobber; then
+            echo "release cache updated: $(ls /tmp/cache.tar.zst.part-* | wc -l) part(s), $(du -ch /tmp/cache.tar.zst.part-* | tail -1 | cut -f1)"
+          else
+            echo "::warning::release cache upload failed (actions/cache remains)"
+          fi
+          rm -f /tmp/cache.tar.zst.part-*
 
       - name: Machine Information
         run: |
