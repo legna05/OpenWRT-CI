@@ -14,6 +14,15 @@ all qualcommbe patches (with ours), 545 in total, no fuzz, no offset. The
 DTS patches (`tree/0002`, `0004`–`0006`, `0030`, `0031`) apply with
 `git apply` unchanged. See [README.md](README.md#rebase-onto-immortalwrt-da63f7d6ac-2026-10-12).
 
+**2026-11-19:** rebased onto ImmortalWrt master `c4c69cfede` (kernel
+6.18.60). `tree/0002` shrinks: ImmortalWrt dropped l5 itself
+(`0c517f6d77`) and disables the QCE crypto nodes in `ipq9574.dtsi`
+(`704bb1dbbf`); the s1 settings and the QSGMII TX amplitude stay. R6
+(rtpengine) is dropped: the telephony feed carries the same fix since
+`8695daf`. `0420` is refreshed (line numbers); everything else applies to
+6.18.60 unchanged, 681 patches with quilt at fuzz 0. See
+[README.md](README.md#rebase-onto-immortalwrt-c4c69cfede-2026-11-19).
+
 | Item | Files |
 |---|---|
 | ~~K1 kernel 6.18.54~~ (dropped 2026-10-12, ImmortalWrt is on 6.18.55) | ~~`tree/0003-kernel-bump-6.18-to-6.18.54.patch`~~ |
@@ -205,7 +214,10 @@ order. 0363 lands right after 0362.
 
   The lan1 LEDs already exist in the DTS: QCA8081 led@0 yellow, led@2
   green, active-low.
-- **QCA8075 (lan2/lan3) LEDs: not added.** The mainline qca807x driver can
+- **QCA8075 (lan2/lan3) LEDs:** added later by R8 (`tree/0031`), from the
+  stock DT's `led_source` entries. The note below records why they were
+  left out at first.
+- **QCA8075 (lan2/lan3) LEDs (original note, superseded by R8): not added.** The mainline qca807x driver can
   do it (2 LEDs per PHY, MMD7 0x8074+, hw control up to 1000M; it has no
   polarity op). However, none of the SBE1V1K
   sources show how the lan2/lan3 LEDs are wired: hurrian, OneNAS,
@@ -218,7 +230,12 @@ order. 0363 lands right after 0362.
   SBE1V1K the RTL826x register map comes only from hurrian's work. It
   could not be checked against a datasheet; the Realtek SDK copies (TIP
   wlan-ap rtk) have no LED code. hurrian ships it on this board.
-- **Upstream:** not in OpenWrt or ImmortalWrt.
+  OpenWrt `6369c9e5c799` (the RTL8261BE/RTL8261N support behind
+  `pending-6.18/742`) has no LED code either, so it cannot confirm the
+  map. Check on hardware which LED lights at 10G, 2.5G and 1G.
+- **Upstream:** not in OpenWrt or ImmortalWrt. The same code by the same
+  author is open as [OpenWrt PR #24034](https://github.com/openwrt/openwrt/pull/24034)
+  (no review since 2026-07-03); that is not an independent source.
 
 ## T2a: 0005 lan1 phy-mode `usxgmii` → `sgmii` (test item)
 
@@ -341,8 +358,9 @@ others.
 | R4e thermal step_wise stale vote | dropped 2026-10-12 (in 6.18.55) | was `overlay/.../patches-6.18/0433` |
 | R4f dtc warnings | fix | `tree/0030-sbe1v1k-dts-fix-dtc-warnings.patch` |
 | R5 fan PWM 1 kHz | dropped | was `tree/0032-sbe1v1k-dts-fan-pwm-1khz.patch` |
-| R6 rtpengine kmod on 6.18 | fix | `overlay/feeds/telephony/net/rtpengine/patches/105-kernel-module-use-ccflags-y-instead-of-EXTRA_CFLAGS.patch` |
+| R6 rtpengine kmod on 6.18 | fix | `overlay/feeds/telephony/net/rtpengine/patches/105-kernel-module-use-ccflags-y-instead-of-EXTRA_CFLAGS.patch` **Dropped 2026-11-19:** the telephony feed carries the same fix as `105-kernel-module-use-ccflags-instead-of-EXTRA_CFLAGS.patch` since `8695daf`; ours sorted after it and would no longer apply |
 | R8 lan2/lan3 LEDs | test | `tree/0031-sbe1v1k-dts-lan2-lan3-phy-leds.patch`, `overlay/.../ipq95xx/base-files/etc/board.d/01_leds` |
+| R9 kernel size limit (7 MiB, mainline layout) | fix | `tree/0007-sbe1v1k-image-limit-the-kernel-to-7-MiB.patch` |
 
 All the new kernel patches sit in the qualcommbe target directory, even
 the generic ones (phylink, thermal, PCI core). Some of them were adapted
@@ -674,6 +692,26 @@ board keeps its 25 kHz period. The notes below are kept for reference.
 - **If the colours are swapped on the hardware:** exchange
   `LED_COLOR_ID_YELLOW` and `LED_COLOR_ID_GREEN` in both nodes of 0031.
   01_leds then needs no change.
+
+## R9: kernel size limit (tree/0007, fix)
+
+- **Problem:** the mainline layout of OpenWrt PR #21586 boots with
+  `do_boot=mmc read 0x44000000 0x00014022 0x3800; bootm 0x44000000`, so
+  U-Boot loads 0x3800 blocks (7 MiB, 7340032 bytes) from `0:HLOS`, which
+  is 7 MiB itself. `Device/askey_sbe1v1k` had no `KERNEL_SIZE`, and
+  `emmc_do_upgrade` writes the kernel without checking its size. An
+  oversized FIT image would be written short and the board would not boot.
+  The `large` layout's 32 MiB kernel partition hides this.
+- **Fix:** `KERNEL_SIZE := 7168k`. `Build/check-size` then removes an
+  oversized kernel image at build time (with a WARNING), so no sysupgrade
+  image is made from it.
+- **Headroom:** the r42138 kernel is 6228904 bytes, about 1.06 MiB below
+  the limit. Large additions such as the PPE offload series need a size
+  check.
+- **Cost:** the same image goes to every layout, so `large` boards get the
+  7 MiB limit too. A kernel that does not fit the mainline layout should
+  not be shipped anyway.
+- **Upstream:** not in OpenWrt or ImmortalWrt.
 
 ## Round 2 validation
 

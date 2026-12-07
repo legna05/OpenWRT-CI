@@ -16,6 +16,12 @@ for file in "$ROUTER_TOOL" "$WIFI_UC"; do
 	[ -f "$file" ] && sed -i "s/ssid '.*'/ssid '$WRT_SSID'/g; s/key '.*'/key '$WRT_WORD'/g" "$file"
 done
 
+# SBE1V1K 的 MLO 默认 SSID/密码跟随 CI 输入。
+SBE_WIFI_BOOT="./files/usr/sbin/sbe-wifi-boot.sh"
+if [ -f "$SBE_WIFI_BOOT" ]; then
+	sed -i "s/^MLO_SSID=.*/MLO_SSID='$WRT_SSID'/; s/^MLO_KEY=.*/MLO_KEY='$WRT_WORD'/" "$SBE_WIFI_BOOT"
+fi
+
 CFG_FILE="./package/base-files/files/bin/config_generate"
 #修改默认IP地址
 sed -i "s/192\.168\.[0-9]*\.[0-9]*/$WRT_IP/g" $CFG_FILE

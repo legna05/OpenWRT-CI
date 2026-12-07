@@ -142,8 +142,8 @@ jobs:
           cd ./wrt
           
           if [[ "$WRT_SOURCE" == "immortalwrt/immortalwrt" ]]; then
-            git fetch origin da63f7d6ac4207e534c9b92ba3d2b555a8edce8d
-            git checkout da63f7d6ac4207e534c9b92ba3d2b555a8edce8d
+            git fetch origin c4c69cfede1bd4a28fa01b9079a7eb61ef4fed4a
+            git checkout c4c69cfede1bd4a28fa01b9079a7eb61ef4fed4a
           fi
 
           WRT_HASH=$(git rev-parse HEAD)
