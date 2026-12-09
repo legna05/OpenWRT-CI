@@ -69,6 +69,17 @@ install_diskman() {
 }
 install_diskman
 
+install_mlo() {
+  echo "安装 luci-app-mlo"
+  mlo_path="$PARENT_DIR/wrt/package/luci-app-mlo"
+  git clone --depth 1 --branch main --single-branch --no-checkout https://github.com/YYH2913/luci-app-mlo.git $mlo_path
+  pushd $mlo_path
+  umask 022
+  git checkout
+  popd
+}
+install_mlo
+
 install_smartdns() {
     echo "安装 SmartDNS"
     local WORKINGDIR="$PARENT_DIR/wrt/feeds/packages/net/smartdns"
