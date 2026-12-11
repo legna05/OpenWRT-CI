@@ -1,0 +1,7 @@
+# OpenWrt/mk 解析：LINUX_VERSION = KERNEL_PATCHVER(7.4) + LINUX_VERSION-7.4(-rc6) = 7.4-rc6
+# 含 -rc 时 include/kernel.mk 自动切换为 tar.gz 源码与 git.kernel.org/torvalds/t 下载源，
+# KERNEL_BASE = 7.4，LINUX_UNAME_VERSION = 7.4-rc6（== uname -r）。
+LINUX_VERSION-7.4 = -rc6
+# 由 ./Scripts/set-kernel-sha256.sh 在 CI 内从下载到的源码包实测后回填（见 kernel/linux-7.4-rc6/README.md）；
+# 空格即未填，Download 阶段跳过校验，但 CI 会校验并提示。
+LINUX_KERNEL_HASH-7.4-rc6 =

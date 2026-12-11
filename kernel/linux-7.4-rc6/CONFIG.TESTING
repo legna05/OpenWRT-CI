@@ -1,0 +1,2 @@
+# 只追加到 .config；由 Scripts/apply-kernel-7.4-rc6.sh 合并到 GENERIC.txt
+CONFIG_TESTING_KERNEL=y

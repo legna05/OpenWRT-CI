@@ -194,6 +194,13 @@ jobs:
       - name: Diy Step 2
         run: $GITHUB_WORKSPACE/Scripts/diy_p2.sh
 
+      - name: Prepare Kernel 7.4-rc6 (测试内核适配)
+        env:
+          WRT: ${{ github.workspace }}/wrt
+        run: |
+          chmod +x $GITHUB_WORKSPACE/Scripts/apply-kernel-7.4-rc6.sh
+          $GITHUB_WORKSPACE/Scripts/apply-kernel-7.4-rc6.sh
+
       - name: install Feeds
         run: |
           cd ./wrt/
@@ -215,8 +222,15 @@ jobs:
           $GITHUB_WORKSPACE/.github/scripts/prepare-i2c-tools.sh
 
       - name: Custom Settings
+        env:
+          WRT: ${{ github.workspace }}/wrt
         run: |
           cd ./wrt/
+
+          # 7.4-rc6 测试内核：向 .config 追加 CONFIG_TESTING_KERNEL=y。
+          # 由 Scripts/apply-kernel-7.4-rc6.sh 里的 7.4_append_testing_config 实现。
+          source "$GITHUB_WORKSPACE/Scripts/apply-kernel-7.4-rc6.sh" >/dev/null
+          7.4_append_testing_config
 
           case "${WRT_CONFIG,,}" in
               *test*)
@@ -244,6 +258,39 @@ jobs:
           cd ./wrt/
           $GITHUB_WORKSPACE/.github/scripts/prepare-rust.sh
 
+      - name: Fetch Kernel 7.4-rc6 Tarball
+        if: ${{ !inputs.WRT_TEST }}
+        run: |
+          KVER=7.4-rc6
+          case "${WRT_CONFIG^^}" in
+            IPQ53XX|IPQ60XX*|X86) ;;
+            *) exit 0 ;;
+          esac
+
+          mkdir -p "$GITHUB_WORKSPACE/dl" ./wrt/dl
+          for URL in \
+            "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/snapshot/linux-$KVER.tar.gz" \
+            "https://github.com/torvalds/linux/archive/refs/tags/v$KVER.tar.gz" \
+            "https://mirrors.edge.kernel.org/pub/linux/kernel/v7.x/testing/linux-$KVER.tar.gz"; do
+            echo "尝试下载：$URL"
+            if curl -fL --retry 3 --connect-timeout 20 -o "$GITHUB_WORKSPACE/dl/linux-$KVER.tar.gz" "$URL" &&
+               [ -s "$GITHUB_WORKSPACE/dl/linux-$KVER.tar.gz" ]; then
+              break
+            fi
+            rm -f "$GITHUB_WORKSPACE/dl/linux-$KVER.tar.gz"
+          done
+          test -s "$GITHUB_WORKSPACE/dl/linux-$KVER.tar.gz"
+          sha256sum "$GITHUB_WORKSPACE/dl/linux-$KVER.tar.gz"
+          cp -f "$GITHUB_WORKSPACE/dl/linux-$KVER.tar.gz" ./wrt/dl/
+
+      - name: Check Kernel Tarball Hash (7.4-rc6)
+        if: ${{ !inputs.WRT_TEST }}
+        env:
+          WRT: ${{ github.workspace }}/wrt
+        run: |
+          $GITHUB_WORKSPACE/Scripts/set-kernel-sha256.sh
+          git -C "$GITHUB_WORKSPACE" diff --stat -- "kernel/linux-7.4-rc6/kernel-7.4" || true
+
       - name: Download Packages
         if: ${{ !inputs.WRT_TEST }}
         run: |
@@ -257,6 +304,16 @@ jobs:
           cd ./wrt/
 
           mkdir -p $GITHUB_WORKSPACE/build-reports
+
+          # 记录实际使用的内核版本，便于在失败日志里核对 7.4-rc6 是否生效
+          case "${WRT_CONFIG^^}" in
+            IPQ53XX|IPQ60XX*|X86)
+              grep -E '^KERNEL_(PATCHVER|TESTING_PATCHVER)' target/linux/$WRT_TARGET/Makefile || true
+              grep -E '^CONFIG_TESTING_KERNEL|^CONFIG_KERNEL_' .config | head -5 || true
+              echo "= ${WRT_CONFIG^^} 应使用 linux-7.4-rc6 ="
+              ;;
+          esac
+
           make -j$(nproc) BUILD_TIME_LOG="$GITHUB_WORKSPACE/build-reports/parallel.tsv" || \
             make -j1 V=s BUILD_TIME_LOG="$GITHUB_WORKSPACE/build-reports/serial.tsv"
 

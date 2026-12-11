@@ -34,7 +34,7 @@ on:
           - VIKINGYFY/immortalwrt
           - immortalwrt/immortalwrt
       BRANCH:
-        default: 'owrt'
+        default: 'main'
         required: true
         type: string
       PACKAGE:
