@@ -14,8 +14,8 @@
 #   WRT          wrt 源码工作目录（WRT-CORE 里为 $GITHUB_WORKSPACE/wrt）
 #
 # 可调参数：
-#   KERNEL_74_TARGETS  逗号分隔的 TARGET 列表，默认 ipq53xx,ipq60xx
-#                      （均为 arm64）。写 all 则对所有 TARGET 生效；x86 默认不纳入。
+#   KERNEL_74_TARGETS  逗号分隔的 TARGET 列表，默认 ipq53xx,ipq60xx,x86
+#                      （ipq53xx/ipq60xx 为 arm64，x86 为 x86_64）。写 all 则对所有 TARGET 生效。
 #   KERNEL_74_FORCE=1  即使 TARGET 不在 KERNEL_74_TARGETS 里也强制启用。
 
 set -euo pipefail
@@ -23,7 +23,7 @@ set -euo pipefail
 KERNEL_VER=7.4
 KERNEL_RC=rc6
 KERNEL_NAME=linux-${KERNEL_VER}-${KERNEL_RC}
-KERNEL_74_TARGETS=${KERNEL_74_TARGETS:-ipq53xx,ipq60xx}
+KERNEL_74_TARGETS=${KERNEL_74_TARGETS:-ipq53xx,ipq60xx,x86}
 
 PARENT_DIR=${PARENT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 WRT=${WRT:-$PARENT_DIR/wrt}

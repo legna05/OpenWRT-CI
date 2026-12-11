@@ -19,10 +19,9 @@ FILE=$PARENT_DIR/kernel/$KERNEL_NAME/kernel-$KERNEL_VER
 
 # 与 WRT-CORE / init 中的判定保持一致：只对本分支启用的目标生效
 TARGET=${WRT_TARGET:-}
-CONFIG=${WRT_CONFIG:-}
-case "$CONFIG" in
-	IPQ53XX|IPQ60XX*|X86) ;;
-	*) echo "本配置 $CONFIG 不使用 7.4-rc6，跳过"; exit 0 ;;
+case "$TARGET" in
+	ipq53xx|ipq60xx|x86) ;;
+	*) echo "TARGET=$TARGET 不使用 7.4-rc6，跳过"; exit 0 ;;
 esac
 
 # 源码包：先找 CI 预下载的 dl/，再找 mk 下载好的 dl/，最后用本机缓存

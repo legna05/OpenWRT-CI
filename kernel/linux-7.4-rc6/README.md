@@ -2,7 +2,7 @@
 
 本分支把 OpenWRT-CI 从 **main** 基线切出，并以 **方案一**（上游 `KERNEL_TESTING_PATCHVER` /
 `CONFIG_TESTING_KERNEL` 机制）为部分目标启用 Linux **7.4-rc6** 测试内核。
-非目标平台（mediatek、qualcommax、rockchip、airoha……）继续使用 immortawrt 的默认内核 6.18。
+非目标平台（mediatek、qualcommax、rockchip、airoha……）继续使用 immortalwrt 的默认内核 6.18。
 
 ## 改了什么
 
@@ -33,17 +33,18 @@ Diy Step 2 → Prepare Kernel 7.4-rc6 → install Feeds → Diy Step 3/4
 
 ## 哪些构建会使用 7.4-rc6
 
-默认 `KERNEL_74_TARGETS=ipq53xx,ipq60xx`，它们分别对应：
+默认 `KERNEL_74_TARGETS=ipq53xx,ipq60xx,x86`，它们分别对应：
 
 | Workflow | CONFIG | TARGET | 7.4-rc6 |
 |---|---|---|---|
 | QCA-ZN-M2.yml | IPQ60XX-WIFI-YES | ipq60xx | ✅ |
 | QCA-ALL.yml | IPQ53XX / IPQ60XX-* | ipq53xx / ipq60xx | ✅ |
-| OWRT-ALL.yml | X86 / AIROHA / ROCKCHIP | x86 / airoha / rockchip | ❌（保持 6.18） |
+| X86.yml | X86 | x86 | ✅ |
+| OWRT-ALL.yml | X86 / AIROHA / ROCKCHIP | x86 / airoha / rockchip | ✅ x86；❌ airoha、rockchip |
 
-想全部目标都上 7.4（不推荐，见下文）：
-在 `WRT-CORE.yml` 的 `env:` 里加 `KERNEL_74_TARGETS: all`；只测单个目标：
-`KERNEL_74_TARGETS: x86`。
+想全部目标都上 7.4（不推荐，见下文）：在 `WRT-CORE.yml` 的 `env:` 里加 `KERNEL_74_TARGETS: all`。
+判定依据是 WRT-CORE 从 `Config/*.txt` 解析出的 `WRT_TARGET`（不是 CONFIG 名称），所以
+`X86.txt`、`TEST.txt` 只要目标解析为 x86 就会启用。
 
 ## 第一次运行：sha256 引导
 

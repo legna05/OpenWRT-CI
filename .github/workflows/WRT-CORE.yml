@@ -262,8 +262,8 @@ jobs:
         if: ${{ !inputs.WRT_TEST }}
         run: |
           KVER=7.4-rc6
-          case "${WRT_CONFIG^^}" in
-            IPQ53XX|IPQ60XX*|X86) ;;
+          case "${WRT_TARGET:-}" in
+            ipq53xx|ipq60xx|x86) ;;
             *) exit 0 ;;
           esac
 
@@ -306,8 +306,8 @@ jobs:
           mkdir -p $GITHUB_WORKSPACE/build-reports
 
           # 记录实际使用的内核版本，便于在失败日志里核对 7.4-rc6 是否生效
-          case "${WRT_CONFIG^^}" in
-            IPQ53XX|IPQ60XX*|X86)
+          case "${WRT_TARGET:-}" in
+            ipq53xx|ipq60xx|x86)
               grep -E '^KERNEL_(PATCHVER|TESTING_PATCHVER)' target/linux/$WRT_TARGET/Makefile || true
               grep -E '^CONFIG_TESTING_KERNEL|^CONFIG_KERNEL_' .config | head -5 || true
               echo "= ${WRT_CONFIG^^} 应使用 linux-7.4-rc6 ="
