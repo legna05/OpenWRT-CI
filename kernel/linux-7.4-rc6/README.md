@@ -33,12 +33,12 @@ Diy Step 2 → Prepare Kernel 7.4-rc6 → install Feeds → Diy Step 3/4
 
 ## 哪些构建会使用 7.4-rc6
 
-默认 `KERNEL_74_TARGETS=ipq53xx,ipq60xx,x86`，它们分别对应：
+默认 `KERNEL_74_TARGETS=x86`（原因见下方第 4 条）。对应关系：
 
 | Workflow | CONFIG | TARGET | 7.4-rc6 |
 |---|---|---|---|
-| QCA-ZN-M2.yml | IPQ60XX-WIFI-YES | ipq60xx | ✅ |
-| QCA-ALL.yml | IPQ53XX / IPQ60XX-* | ipq53xx / ipq60xx | ✅ |
+| QCA-ZN-M2.yml | IPQ60XX-WIFI-YES | ipq60xx | ❌（上游 main 无此目标，需 BRANCH=owrt） |
+| QCA-ALL.yml | IPQ53XX / IPQ60XX-* | ipq53xx / ipq60xx | ❌（同上） |
 | X86.yml | X86 | x86 | ✅ |
 | OWRT-ALL.yml | X86 / AIROHA / ROCKCHIP | x86 / airoha / rockchip | ✅ x86；❌ airoha、rockchip |
 
@@ -75,6 +75,12 @@ Diy Step 2 → Prepare Kernel 7.4-rc6 → install Feeds → Diy Step 3/4
 4. **“main 分支”的含义**：CI 仓库的 main 是 `b7981e9`；上游 `VIKINGYFY/immortalwrt` 的 **main** 分支
    停在 6.18.55（2026-10），活跃的 `owrt` 是 6.18.60（2026-12）。本分支按指示选了上游 **main**，
    如果上游 main 缺你设备/驱动，把三个 workflow 的 `BRANCH` 改回 `owrt` 即可，脚本逻辑完全不变。
+   注意 **上游 main 里没有 `ipq53xx`/`ipq60xx` 目标目录**，所以 main 基线下默认只启用 x86；
+   要编 IPQ 设备请把 `BRANCH` 改回 `owrt`，再把 `KERNEL_74_TARGETS` 设为 `x86,ipq53xx,ipq60xx`。
+5. **仓库 Actions 被禁用**：`legna05/OpenWRT-CI` 是 fork，2026-12-11 之后 Actions 已无法被 API 触发
+   （返回 `422 Actions has been disabled for this repository.`），`Auto-Clean`、`Cache-Clean` 也显示
+   `disabled_fork`。需在 GitHub 网页上执行一次 **Enable Actions**（Repository → Actions 标签页），
+   或到 <https://github.com/legna05/OpenWRT-CI/actions/enable> 激活。
 
 ## 快速验证
 
