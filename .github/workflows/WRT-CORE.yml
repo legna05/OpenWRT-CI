@@ -227,10 +227,8 @@ jobs:
         run: |
           cd ./wrt/
 
-          # 7.4-rc6 测试内核：向 .config 追加 CONFIG_TESTING_KERNEL=y。
-          # 由 Scripts/apply-kernel-7.4-rc6.sh 里的 7.4_append_testing_config 实现。
-          source "$GITHUB_WORKSPACE/Scripts/apply-kernel-7.4-rc6.sh" >/dev/null
-          7.4_append_testing_config
+          # 7.4-rc6 内核：KERNEL_PATCHVER 已由 Scripts/apply-kernel-7.4-rc6.sh
+          # 在 Diy Step 2 之后直接切到 7.4，这里不再需要 CONFIG_TESTING_KERNEL。
 
           case "${WRT_CONFIG,,}" in
               *test*)
@@ -268,10 +266,11 @@ jobs:
           esac
 
           mkdir -p "$GITHUB_WORKSPACE/dl" ./wrt/dl
+          # codeload 的 tag 归档解包后顶层目录同样是 linux-$KVER/，可直接被 OpenWrt 使用
           for URL in \
-            "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/snapshot/linux-$KVER.tar.gz" \
+            "https://codeload.github.com/torvalds/linux/tar.gz/refs/tags/v$KVER" \
             "https://github.com/torvalds/linux/archive/refs/tags/v$KVER.tar.gz" \
-            "https://mirrors.edge.kernel.org/pub/linux/kernel/v7.x/testing/linux-$KVER.tar.gz"; do
+            "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/snapshot/linux-$KVER.tar.gz"; do
             echo "尝试下载：$URL"
             if curl -fL --retry 3 --connect-timeout 20 -o "$GITHUB_WORKSPACE/dl/linux-$KVER.tar.gz" "$URL" &&
                [ -s "$GITHUB_WORKSPACE/dl/linux-$KVER.tar.gz" ]; then
@@ -299,6 +298,9 @@ jobs:
         run: |
           $GITHUB_WORKSPACE/Scripts/set-kernel-sha256.sh
           git -C "$GITHUB_WORKSPACE" diff --stat -- "kernel/linux-7.4-rc6/kernel-7.4" || true
+          # 源码包已就位，用实测 sha256 覆盖源码树里的记录（脚本幂等）
+          $GITHUB_WORKSPACE/Scripts/apply-kernel-7.4-rc6.sh
+          grep -n "LINUX_KERNEL_HASH-7.4" ./wrt/target/linux/generic/kernel-7.4
 
       - name: Download Packages
         if: ${{ !inputs.WRT_TEST }}
@@ -318,7 +320,7 @@ jobs:
           case "${WRT_TARGET:-}" in
             ipq53xx|ipq60xx|x86)
               grep -E '^KERNEL_(PATCHVER|TESTING_PATCHVER)' target/linux/$WRT_TARGET/Makefile || true
-              grep -E '^CONFIG_TESTING_KERNEL|^CONFIG_KERNEL_' .config | head -5 || true
+              grep -E '^CONFIG_LINUX_|^CONFIG_KERNEL_BUILD' .config | head -5 || true
               echo "= ${WRT_CONFIG^^} 应使用 linux-7.4-rc6 ="
               ;;
           esac
