@@ -1,3 +1,18 @@
+diff --git a/scripts/patch-kernel.sh b/scripts/patch-kernel.sh
+index 0194c4f..9e808ee 100755
+--- a/scripts/patch-kernel.sh
++++ b/scripts/patch-kernel.sh
+@@ -37,7 +37,9 @@ for i in ${patchdir}/${patchpattern} ; do
+     [ -d "${i}" ] && echo "Ignoring subdirectory ${i}" && continue
+     echo ""
+     echo "Applying ${i} using ${type}: "
+-    ${uncomp} ${i} | ${PATCH:-patch} -f -p1 -d ${targetdir}
++    # OpenWrt 6.18 的补丁集在 7.4-rc6 上存在大量上下文漂移，
++    # 默认 fuzz 2 不够，这里放宽到 3（仍要求至少 1 行上下文匹配）。
++    ${uncomp} ${i} | ${PATCH:-patch} -F3 -f -p1 -d ${targetdir}
+     if [ $? != 0 ] ; then
+         echo "Patch failed!  Please fix $i!"
+ 	exit 1
 diff --git a/target/linux/generic/backport-7.4/211-02-v6.19-bitfield-Add-non-constant-field_-prep-get-helpers.patch b/target/linux/generic/backport-7.4/211-02-v6.19-bitfield-Add-non-constant-field_-prep-get-helpers.patch
 new file mode 100644
 index 0000000..57c209d

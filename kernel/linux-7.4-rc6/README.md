@@ -17,6 +17,7 @@
    - `target/linux/x86/patches-7.4`（4 个平台补丁）
    - `target/linux/x86/Makefile`：`KERNEL_PATCHVER := 7.4`
    - `tools/mtd-utils/include/linux/types.h`：改 `#include_next` 透传
+   - `scripts/patch-kernel.sh`：默认 fuzz 由 2 提到 3（6.18 补丁在 7.4 上上下文漂移）
 2. 按 `dl/` 里实际下载到的源码包回填 sha256（脚本幂等，下载完成后会再跑一次）。
 
 应用时依次尝试 `git apply` → `-C1` → `-C0` → `patch --fuzz=2`，
@@ -35,7 +36,22 @@
   x86/64 用不到 → 移到 `deferred-patches/`，需要时再移植
 - 其余补丁逐个按 7.4-rc6 的实际上下文重算 hunk（等价 `quilt refresh`）
 
-最终在纯净 `linux-7.4-rc6` 上顺序应用 **316/316 全部通过**（`patch -F3 -f -p1`）。
+补丁集从 316 收敛到 **155 个**，并在本地实测通过：
+
+```
+make target/linux/compile  →  成功
+bzImage 4.5M / vmlinux 66M
+string vmlinux: Linux version 7.4-rc6
+```
+
+进一步移除的补丁：
+
+- 上游已自带实现、会造成编译期 `redefinition` 的：cake_mq（700-05/701-01）、
+  netdev_from_priv（601）、dsa_bridge_ports（772）、realtek in-band（789）、
+  RTL8261x 系列（800-*）、mdio C45 accessors（763）、crypto testmgr 向量等
+- x86/64 用不到的 ARM/MIPS SoC 驱动：realtek/mediatek/motorcomm PHY、mtk_eth_soc、
+  DSA、spi-nand/spi-nor、arch/*、dt-bindings 等 126 个
+- 无法在 7.4 应用的 phylink PCS 链（737-0x）与 nvmem 链（809-0x）
 
 ## 已知限制
 
