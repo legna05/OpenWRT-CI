@@ -67,10 +67,21 @@ apply_kernel_patch() {
 	fi
 
 	cd "$WRT"
+	local applied=0
 	if git rev-parse --git-dir >/dev/null 2>&1; then
-		git apply --whitespace=nowarn "$KERNEL_74_PATCH"
-	else
-		patch -p1 --forward --batch < "$KERNEL_74_PATCH"
+		# 上游 main 若有小幅变动，先正常应用，再退化为减少上下文匹配
+		for opt in "" "-C1" "-C0"; do
+			if git apply --whitespace=nowarn $opt --check "$KERNEL_74_PATCH" 2>/dev/null; then
+				git apply --whitespace=nowarn $opt "$KERNEL_74_PATCH"
+				[ -n "$opt" ] && echo "    （上游有漂移，已用 $opt 匹配）"
+				applied=1
+				break
+			fi
+		done
+	fi
+	if [ "$applied" = 0 ]; then
+		patch -p1 --forward --batch --fuzz=2 < "$KERNEL_74_PATCH" \
+			|| { echo "error: 补丁无法应用到当前源码树，上游可能已更新，需重新生成 patches/kernel-7.4-rc6/" >&2; return 1; }
 	fi
 	echo "    已应用 $(basename "$KERNEL_74_PATCH")"
 }
