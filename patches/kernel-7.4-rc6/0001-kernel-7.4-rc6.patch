@@ -1,8 +1,8 @@
 diff --git a/package/kernel/linux/modules/crypto.mk b/package/kernel/linux/modules/crypto.mk
-index c7b782e..fc2facf 100644
+index c7b782e..8db378c 100644
 --- a/package/kernel/linux/modules/crypto.mk
 +++ b/package/kernel/linux/modules/crypto.mk
-@@ -82,8 +82,10 @@ define KernelPackage/crypto-blake2b
+@@ -82,8 +82,11 @@ define KernelPackage/crypto-blake2b
    TITLE:=Support for BLAKE2b cryptographic hash function (RFC 7693)
    DEPENDS:=+kmod-crypto-hash
    KCONFIG:=CONFIG_CRYPTO_BLAKE2B
@@ -10,9 +10,43 @@ index c7b782e..fc2facf 100644
 -  AUTOLOAD:=$(call AutoLoad,09,blake2b_generic)
 +  # Linux 7.4 起 crypto/blake2b_generic.c 改名为 crypto/blake2b.c，
 +  # 产物由 blake2b_generic.ko 变为 blake2b.ko。
-+  FILES:=$(LINUX_DIR)/crypto/blake2b.ko
++  FILES:=$(LINUX_DIR)/crypto/blake2b.ko \
++	$(LINUX_DIR)/lib/crypto/libblake2b.ko
 +  AUTOLOAD:=$(call AutoLoad,09,blake2b)
    $(call AddDepends/crypto)
+ endef
+ 
+@@ -834,6 +837,7 @@ define KernelPackage/crypto-rng
+   FILES:= \
+ 	$(LINUX_DIR)/crypto/drbg.ko \
+ 	$(LINUX_DIR)/crypto/jitterentropy_rng.ko \
++	$(LINUX_DIR)/lib/crypto/libsha3.ko \
+ 	$(LINUX_DIR)/crypto/rng.ko
+   AUTOLOAD:=$(call AutoLoad,09,drbg jitterentropy_rng rng)
+   $(call AddDepends/crypto)
+diff --git a/package/kernel/linux/modules/fs.mk b/package/kernel/linux/modules/fs.mk
+index ff132aa..55531ed 100644
+--- a/package/kernel/linux/modules/fs.mk
++++ b/package/kernel/linux/modules/fs.mk
+@@ -72,7 +72,8 @@ define KernelPackage/fs-btrfs
+ 	CONFIG_BTRFS_FS \
+ 	CONFIG_BTRFS_FS_CHECK_INTEGRITY=n
+   FILES:=\
+-	$(LINUX_DIR)/fs/btrfs/btrfs.ko
++	$(LINUX_DIR)/fs/btrfs/btrfs.ko \
++	$(LINUX_DIR)/lib/crypto/libblake2b.ko
+   AUTOLOAD:=$(call AutoLoad,30,btrfs,1)
+ endef
+ 
+@@ -368,7 +369,9 @@ define KernelPackage/fs-ksmbd
+ 	CONFIG_SMB_SERVER_CHECK_CAP_NET_ADMIN=n \
+ 	CONFIG_SMB_SERVER_KERBEROS5=n
+   FILES:= \
+-	 $(LINUX_DIR)/fs/smb/server/ksmbd.ko
++	 $(LINUX_DIR)/fs/smb/server/ksmbd.ko \
++	$(LINUX_DIR)/lib/crypto/libmd5.ko \
++	$(LINUX_DIR)/lib/crypto/libsha512.ko
+   AUTOLOAD:=$(call AutoLoad,41,ksmbd)
  endef
  
 diff --git a/package/kernel/linux/modules/lib.mk b/package/kernel/linux/modules/lib.mk
@@ -55,6 +89,21 @@ index d98a23b..6a25ac7 100644
    AUTOLOAD:=$(call AutoProbe,xor)
  endif
  endef
+diff --git a/package/kernel/linux/modules/netsupport.mk b/package/kernel/linux/modules/netsupport.mk
+index c34e166..6361e15 100644
+--- a/package/kernel/linux/modules/netsupport.mk
++++ b/package/kernel/linux/modules/netsupport.mk
+@@ -1519,7 +1519,9 @@ define KernelPackage/wireguard
+   KCONFIG:= \
+ 	  CONFIG_WIREGUARD \
+ 	  CONFIG_WIREGUARD_DEBUG=n
+-  FILES:=$(LINUX_DIR)/drivers/net/wireguard/wireguard.ko
++  FILES:=$(LINUX_DIR)/drivers/net/wireguard/wireguard.ko \
++	$(LINUX_DIR)/lib/crypto/libchacha20poly1305.ko \
++	$(LINUX_DIR)/lib/crypto/libcurve25519.ko
+   AUTOLOAD:=$(call AutoProbe,wireguard)
+ endef
+ 
 diff --git a/scripts/patch-kernel.sh b/scripts/patch-kernel.sh
 index 0194c4f..9e808ee 100755
 --- a/scripts/patch-kernel.sh
