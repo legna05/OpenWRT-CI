@@ -1,3 +1,60 @@
+diff --git a/package/kernel/linux/modules/crypto.mk b/package/kernel/linux/modules/crypto.mk
+index c7b782e..fc2facf 100644
+--- a/package/kernel/linux/modules/crypto.mk
++++ b/package/kernel/linux/modules/crypto.mk
+@@ -82,8 +82,10 @@ define KernelPackage/crypto-blake2b
+   TITLE:=Support for BLAKE2b cryptographic hash function (RFC 7693)
+   DEPENDS:=+kmod-crypto-hash
+   KCONFIG:=CONFIG_CRYPTO_BLAKE2B
+-  FILES:=$(LINUX_DIR)/crypto/blake2b_generic.ko
+-  AUTOLOAD:=$(call AutoLoad,09,blake2b_generic)
++  # Linux 7.4 起 crypto/blake2b_generic.c 改名为 crypto/blake2b.c，
++  # 产物由 blake2b_generic.ko 变为 blake2b.ko。
++  FILES:=$(LINUX_DIR)/crypto/blake2b.ko
++  AUTOLOAD:=$(call AutoLoad,09,blake2b)
+   $(call AddDepends/crypto)
+ endef
+ 
+diff --git a/package/kernel/linux/modules/lib.mk b/package/kernel/linux/modules/lib.mk
+index d98a23b..6a25ac7 100644
+--- a/package/kernel/linux/modules/lib.mk
++++ b/package/kernel/linux/modules/lib.mk
+@@ -12,7 +12,8 @@ define KernelPackage/lib-crc-ccitt
+   TITLE:=CRC-CCITT support
+   KCONFIG:=CONFIG_CRC_CCITT
+   FILES:=$(LINUX_DIR)/lib/crc-ccitt.ko@lt6.18 \
+-	$(LINUX_DIR)/lib/crc/crc-ccitt.ko@ge6.18
++	$(LINUX_DIR)/lib/crc/crc-ccitt.ko@ge6.18 \
++	$(LINUX_DIR)/lib/crc/crc-ccitt.ko
+   AUTOLOAD:=$(call AutoProbe,crc-ccitt)
+ endef
+ 
+@@ -239,7 +240,8 @@ define KernelPackage/lib-raid6
+   TITLE:=RAID6 algorithm support
+   HIDDEN:=1
+   KCONFIG:=CONFIG_RAID6_PQ
+-  FILES:=$(LINUX_DIR)/lib/raid6/raid6_pq.ko
++  FILES:=$(LINUX_DIR)/lib/raid6/raid6_pq.ko@lt7.4 \
++	$(LINUX_DIR)/lib/raid/raid6/raid6_pq.ko
+   AUTOLOAD:=$(call AutoProbe,raid6_pq)
+ endef
+ 
+@@ -257,11 +259,13 @@ define KernelPackage/lib-xor
+   KCONFIG:=CONFIG_XOR_BLOCKS
+ ifneq ($(wildcard $(LINUX_DIR)/arch/$(LINUX_KARCH)/lib/xor-neon.ko),)
+   FILES:= \
+-    $(LINUX_DIR)/crypto/xor.ko \
++    $(LINUX_DIR)/crypto/xor.ko@lt7.4 \
++    $(LINUX_DIR)/lib/raid/xor/xor.ko \
+     $(LINUX_DIR)/arch/$(LINUX_KARCH)/lib/xor-neon.ko
+   AUTOLOAD:=$(call AutoProbe,xor-neon xor)
+ else
+-  FILES:=$(LINUX_DIR)/crypto/xor.ko
++  FILES:=$(LINUX_DIR)/crypto/xor.ko@lt7.4 \
++	$(LINUX_DIR)/lib/raid/xor/xor.ko
+   AUTOLOAD:=$(call AutoProbe,xor)
+ endif
+ endef
 diff --git a/scripts/patch-kernel.sh b/scripts/patch-kernel.sh
 index 0194c4f..9e808ee 100755
 --- a/scripts/patch-kernel.sh
