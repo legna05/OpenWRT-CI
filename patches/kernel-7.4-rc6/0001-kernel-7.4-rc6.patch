@@ -1,5 +1,5 @@
 diff --git a/package/kernel/linux/modules/crypto.mk b/package/kernel/linux/modules/crypto.mk
-index c7b782e..8db378c 100644
+index c7b782e..b08cae9 100644
 --- a/package/kernel/linux/modules/crypto.mk
 +++ b/package/kernel/linux/modules/crypto.mk
 @@ -82,8 +82,11 @@ define KernelPackage/crypto-blake2b
@@ -16,14 +16,19 @@ index c7b782e..8db378c 100644
    $(call AddDepends/crypto)
  endef
  
-@@ -834,6 +837,7 @@ define KernelPackage/crypto-rng
-   FILES:= \
- 	$(LINUX_DIR)/crypto/drbg.ko \
- 	$(LINUX_DIR)/crypto/jitterentropy_rng.ko \
-+	$(LINUX_DIR)/lib/crypto/libsha3.ko \
- 	$(LINUX_DIR)/crypto/rng.ko
-   AUTOLOAD:=$(call AutoLoad,09,drbg jitterentropy_rng rng)
+@@ -944,8 +947,10 @@ define KernelPackage/crypto-sha3
+   TITLE:=SHA3 digest CryptoAPI module
+   DEPENDS:=+kmod-crypto-hash
+   KCONFIG:= CONFIG_CRYPTO_SHA3
+-  FILES:=$(LINUX_DIR)/crypto/sha3_generic.ko
+-  AUTOLOAD:=$(call AutoLoad,09,sha3_generic)
++  FILES:=$(LINUX_DIR)/crypto/sha3_generic.ko@lt6.18 \
++	$(LINUX_DIR)/crypto/sha3.ko@ge6.18 \
++	$(LINUX_DIR)/lib/crypto/libsha3.ko@ge6.18
++  AUTOLOAD:=$(call AutoLoad,09,sha3_generic@lt6.18 sha3@ge6.18)
    $(call AddDepends/crypto)
+ endef
+ 
 diff --git a/package/kernel/linux/modules/fs.mk b/package/kernel/linux/modules/fs.mk
 index ff132aa..55531ed 100644
 --- a/package/kernel/linux/modules/fs.mk
