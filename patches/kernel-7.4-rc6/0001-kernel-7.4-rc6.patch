@@ -1,112 +1,133 @@
 diff --git a/package/kernel/linux/modules/crypto.mk b/package/kernel/linux/modules/crypto.mk
-index c7b782e..b08cae9 100644
+index c7b782e..d7bbf7a 100644
 --- a/package/kernel/linux/modules/crypto.mk
 +++ b/package/kernel/linux/modules/crypto.mk
-@@ -82,8 +82,11 @@ define KernelPackage/crypto-blake2b
+@@ -82,8 +82,10 @@ define KernelPackage/crypto-blake2b
    TITLE:=Support for BLAKE2b cryptographic hash function (RFC 7693)
    DEPENDS:=+kmod-crypto-hash
    KCONFIG:=CONFIG_CRYPTO_BLAKE2B
 -  FILES:=$(LINUX_DIR)/crypto/blake2b_generic.ko
 -  AUTOLOAD:=$(call AutoLoad,09,blake2b_generic)
-+  # Linux 7.4 起 crypto/blake2b_generic.c 改名为 crypto/blake2b.c，
-+  # 产物由 blake2b_generic.ko 变为 blake2b.ko。
-+  FILES:=$(LINUX_DIR)/crypto/blake2b.ko \
-+	$(LINUX_DIR)/lib/crypto/libblake2b.ko
-+  AUTOLOAD:=$(call AutoLoad,09,blake2b)
++  FILES:=$(LINUX_DIR)/crypto/blake2b_generic.ko@lt7.4 \
++	$(LINUX_DIR)/crypto/blake2b.ko@ge7.4 \
++	$(LINUX_DIR)/lib/crypto/libblake2b.ko@ge7.4
++  AUTOLOAD:=$(call AutoLoad,09,blake2b_generic@lt7.4 blake2b@ge7.4)
    $(call AddDepends/crypto)
  endef
  
-@@ -944,8 +947,10 @@ define KernelPackage/crypto-sha3
+@@ -944,8 +946,10 @@ define KernelPackage/crypto-sha3
    TITLE:=SHA3 digest CryptoAPI module
    DEPENDS:=+kmod-crypto-hash
    KCONFIG:= CONFIG_CRYPTO_SHA3
 -  FILES:=$(LINUX_DIR)/crypto/sha3_generic.ko
 -  AUTOLOAD:=$(call AutoLoad,09,sha3_generic)
-+  FILES:=$(LINUX_DIR)/crypto/sha3_generic.ko@lt6.18 \
-+	$(LINUX_DIR)/crypto/sha3.ko@ge6.18 \
-+	$(LINUX_DIR)/lib/crypto/libsha3.ko@ge6.18
-+  AUTOLOAD:=$(call AutoLoad,09,sha3_generic@lt6.18 sha3@ge6.18)
++  FILES:=$(LINUX_DIR)/crypto/sha3_generic.ko@lt7.4 \
++	$(LINUX_DIR)/crypto/sha3.ko@ge7.4 \
++	$(LINUX_DIR)/lib/crypto/libsha3.ko@ge7.4
++  AUTOLOAD:=$(call AutoLoad,09,sha3_generic@lt7.4 sha3@ge7.4)
    $(call AddDepends/crypto)
  endef
  
 diff --git a/package/kernel/linux/modules/fs.mk b/package/kernel/linux/modules/fs.mk
-index ff132aa..55531ed 100644
+index ff132aa..c4c1dec 100644
 --- a/package/kernel/linux/modules/fs.mk
 +++ b/package/kernel/linux/modules/fs.mk
-@@ -72,7 +72,8 @@ define KernelPackage/fs-btrfs
- 	CONFIG_BTRFS_FS \
- 	CONFIG_BTRFS_FS_CHECK_INTEGRITY=n
-   FILES:=\
--	$(LINUX_DIR)/fs/btrfs/btrfs.ko
-+	$(LINUX_DIR)/fs/btrfs/btrfs.ko \
-+	$(LINUX_DIR)/lib/crypto/libblake2b.ko
-   AUTOLOAD:=$(call AutoLoad,30,btrfs,1)
- endef
- 
-@@ -368,7 +369,9 @@ define KernelPackage/fs-ksmbd
- 	CONFIG_SMB_SERVER_CHECK_CAP_NET_ADMIN=n \
- 	CONFIG_SMB_SERVER_KERBEROS5=n
+@@ -108,7 +108,8 @@ define KernelPackage/fs-smbfs-common
+ 	CONFIG_SMBFS
    FILES:= \
--	 $(LINUX_DIR)/fs/smb/server/ksmbd.ko
-+	 $(LINUX_DIR)/fs/smb/server/ksmbd.ko \
-+	$(LINUX_DIR)/lib/crypto/libmd5.ko \
-+	$(LINUX_DIR)/lib/crypto/libsha512.ko
-   AUTOLOAD:=$(call AutoLoad,41,ksmbd)
+ 	$(LINUX_DIR)/fs/smb/common/cifs_arc4.ko@lt6.18 \
+-	$(LINUX_DIR)/fs/smb/common/cifs_md4.ko
++	$(LINUX_DIR)/fs/smb/common/cifs_md4.ko \
++	$(LINUX_DIR)/fs/smb/common/smb_compress.ko@ge7.4
  endef
  
+ define KernelPackage/fs-smbfs-common/description
 diff --git a/package/kernel/linux/modules/lib.mk b/package/kernel/linux/modules/lib.mk
-index d98a23b..6a25ac7 100644
+index d98a23b..e46c7d3 100644
 --- a/package/kernel/linux/modules/lib.mk
 +++ b/package/kernel/linux/modules/lib.mk
-@@ -12,7 +12,8 @@ define KernelPackage/lib-crc-ccitt
-   TITLE:=CRC-CCITT support
-   KCONFIG:=CONFIG_CRC_CCITT
-   FILES:=$(LINUX_DIR)/lib/crc-ccitt.ko@lt6.18 \
--	$(LINUX_DIR)/lib/crc/crc-ccitt.ko@ge6.18
-+	$(LINUX_DIR)/lib/crc/crc-ccitt.ko@ge6.18 \
-+	$(LINUX_DIR)/lib/crc/crc-ccitt.ko
-   AUTOLOAD:=$(call AutoProbe,crc-ccitt)
- endef
- 
-@@ -239,7 +240,8 @@ define KernelPackage/lib-raid6
+@@ -239,7 +239,8 @@ define KernelPackage/lib-raid6
    TITLE:=RAID6 algorithm support
    HIDDEN:=1
    KCONFIG:=CONFIG_RAID6_PQ
 -  FILES:=$(LINUX_DIR)/lib/raid6/raid6_pq.ko
 +  FILES:=$(LINUX_DIR)/lib/raid6/raid6_pq.ko@lt7.4 \
-+	$(LINUX_DIR)/lib/raid/raid6/raid6_pq.ko
++	$(LINUX_DIR)/lib/raid/raid6/raid6_pq.ko@ge7.4
    AUTOLOAD:=$(call AutoProbe,raid6_pq)
  endef
  
-@@ -257,11 +259,13 @@ define KernelPackage/lib-xor
+@@ -257,11 +258,13 @@ define KernelPackage/lib-xor
    KCONFIG:=CONFIG_XOR_BLOCKS
  ifneq ($(wildcard $(LINUX_DIR)/arch/$(LINUX_KARCH)/lib/xor-neon.ko),)
    FILES:= \
 -    $(LINUX_DIR)/crypto/xor.ko \
 +    $(LINUX_DIR)/crypto/xor.ko@lt7.4 \
-+    $(LINUX_DIR)/lib/raid/xor/xor.ko \
++    $(LINUX_DIR)/lib/raid/xor/xor.ko@ge7.4 \
      $(LINUX_DIR)/arch/$(LINUX_KARCH)/lib/xor-neon.ko
    AUTOLOAD:=$(call AutoProbe,xor-neon xor)
  else
 -  FILES:=$(LINUX_DIR)/crypto/xor.ko
 +  FILES:=$(LINUX_DIR)/crypto/xor.ko@lt7.4 \
-+	$(LINUX_DIR)/lib/raid/xor/xor.ko
++	$(LINUX_DIR)/lib/raid/xor/xor.ko@ge7.4
    AUTOLOAD:=$(call AutoProbe,xor)
  endif
  endef
-diff --git a/package/kernel/linux/modules/netsupport.mk b/package/kernel/linux/modules/netsupport.mk
-index c34e166..6361e15 100644
---- a/package/kernel/linux/modules/netsupport.mk
-+++ b/package/kernel/linux/modules/netsupport.mk
-@@ -1519,7 +1519,9 @@ define KernelPackage/wireguard
-   KCONFIG:= \
- 	  CONFIG_WIREGUARD \
- 	  CONFIG_WIREGUARD_DEBUG=n
--  FILES:=$(LINUX_DIR)/drivers/net/wireguard/wireguard.ko
-+  FILES:=$(LINUX_DIR)/drivers/net/wireguard/wireguard.ko \
-+	$(LINUX_DIR)/lib/crypto/libchacha20poly1305.ko \
-+	$(LINUX_DIR)/lib/crypto/libcurve25519.ko
-   AUTOLOAD:=$(call AutoProbe,wireguard)
+diff --git a/package/kernel/linux/modules/netdevices.mk b/package/kernel/linux/modules/netdevices.mk
+index f9e71f7..4957579 100644
+--- a/package/kernel/linux/modules/netdevices.mk
++++ b/package/kernel/linux/modules/netdevices.mk
+@@ -190,8 +190,9 @@ define KernelPackage/libphy
+ 	   CONFIG_PHYLIB_LEDS=y \
+ 	   CONFIG_MDIO_BUS
+   FILES:=$(LINUX_DIR)/drivers/net/phy/libphy.ko \
+-    $(LINUX_DIR)/drivers/net/phy/mdio-bus.ko@ge6.18
+-  AUTOLOAD:=$(call AutoLoad,15,libphy mdio-bus@ge6.18,1)
++    $(LINUX_DIR)/drivers/net/phy/mdio-bus.ko@lt7.4 \
++    $(LINUX_DIR)/drivers/net/phy/mdio_bus.ko@ge7.4
++  AUTOLOAD:=$(call AutoLoad,15,libphy mdio-bus@lt7.4 mdio_bus@ge7.4,1)
+ endef
+ 
+ define KernelPackage/libphy/description
+@@ -563,7 +564,7 @@ define KernelPackage/phy-realtek
+    TITLE:=Realtek Ethernet PHY driver
+    KCONFIG:=CONFIG_REALTEK_PHY \
+     CONFIG_REALTEK_PHY_HWMON=y
+-   DEPENDS:=+kmod-libphy +kmod-hwmon-core
++   DEPENDS:=+kmod-libphy +kmod-hwmon-core +kmod-phy-package
+    FILES:=$(LINUX_DIR)/drivers/net/phy/realtek/realtek.ko
+    AUTOLOAD:=$(call AutoLoad,18,realtek,1)
+ endef
+@@ -2505,7 +2506,7 @@ $(eval $(call KernelPackage,lan743x))
+ define KernelPackage/amazon-ena
+   SUBMENU:=$(NETWORK_DEVICES_MENU)
+   TITLE:=Elastic Network Adapter (for Amazon AWS)
+-  DEPENDS:=@TARGET_x86_64||TARGET_armsr +LINUX_6_18:kmod-ptp
++  DEPENDS:=@TARGET_x86_64||TARGET_armsr +kmod-ptp
+   KCONFIG:=CONFIG_ENA_ETHERNET
+   FILES:=$(LINUX_DIR)/drivers/net/ethernet/amazon/ena/ena.ko
+   AUTOLOAD:=$(call AutoLoad,12,ena)
+diff --git a/package/kernel/linux/modules/video.mk b/package/kernel/linux/modules/video.mk
+index a91237d..faf3a5d 100644
+--- a/package/kernel/linux/modules/video.mk
++++ b/package/kernel/linux/modules/video.mk
+@@ -734,7 +734,7 @@ define KernelPackage/drm-i915
+ 	video-support +kmod-backlight +kmod-drm-ttm \
+ 	+kmod-drm-ttm-helper +kmod-drm-kms-helper +kmod-i2c-algo-bit +i915-firmware-dmc \
+ 	+kmod-drm-display-helper +kmod-drm-buddy +kmod-acpi-video \
+-	+kmod-drm-exec +kmod-drm-suballoc-helper
++	+kmod-drm-exec +kmod-drm-suballoc-helper +kmod-lib-zlib-deflate
+   KCONFIG:=CONFIG_DRM_I915 \
+ 	CONFIG_DRM_I915_CAPTURE_ERROR=y \
+ 	CONFIG_DRM_I915_COMPRESS_ERROR=y \
+@@ -759,7 +759,9 @@ define KernelPackage/drm-i915
+ 	CONFIG_DRM_I915_USERFAULT_AUTOSUSPEND=250 \
+ 	CONFIG_DRM_I915_USERPTR=y \
+ 	CONFIG_DRM_I915_WERROR=n
+-  FILES:=$(LINUX_DIR)/drivers/gpu/drm/i915/i915.ko
++  FILES:=$(LINUX_DIR)/drivers/gpu/drm/i915/i915.ko \
++	$(LINUX_DIR)/drivers/gpu/drm/drm_panel.ko@ge7.4 \
++	$(LINUX_DIR)/drivers/char/agp/intel-gtt.ko@ge7.4
+   AUTOLOAD:=$(call AutoProbe,i915)
  endef
  
 diff --git a/scripts/patch-kernel.sh b/scripts/patch-kernel.sh
@@ -42183,6 +42204,19 @@ index 0000000..6be16b1
 +# CONFIG_CONFIG_ZSTD_COMMON is not set
 +# CONFIG_RDC321X_WDT is not set
 +CONFIG_RTC_HCTOSYS_TIME32_LIMIT=y
+diff --git a/target/linux/x86/modules.mk b/target/linux/x86/modules.mk
+index 2908e5e..944148c 100644
+--- a/target/linux/x86/modules.mk
++++ b/target/linux/x86/modules.mk
+@@ -5,7 +5,7 @@
+ define KernelPackage/amd-xgbe
+   SUBMENU:=$(NETWORK_DEVICES_MENU)
+   TITLE:=AMD Ethernet on SoC support
+-  DEPENDS:=@PCI_SUPPORT @TARGET_x86_64 +kmod-ptp +kmod-libphy +kmod-mdio-devres
++  DEPENDS:=@PCI_SUPPORT @TARGET_x86_64 +kmod-ptp +kmod-libphy +kmod-mdio-devres +kmod-net-selftests
+   KCONFIG:= \
+ 	CONFIG_AMD_XGBE \
+ 	CONFIG_AMD_XGBE_DCB=y
 diff --git a/target/linux/x86/patches-7.4/100-fix_cs5535_clockevt.patch b/target/linux/x86/patches-7.4/100-fix_cs5535_clockevt.patch
 new file mode 100644
 index 0000000..f016541
