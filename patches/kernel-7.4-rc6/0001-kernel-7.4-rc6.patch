@@ -265,6 +265,43 @@ index 0000000..7982d8b
 +         info->regdump_len = R8101_REGS_DUMP_SIZE;
 + }
 + 
+diff --git a/package/kernel/r8152/patches/101-fix-usb-register-device-driver-7.4.patch b/package/kernel/r8152/patches/101-fix-usb-register-device-driver-7.4.patch
+new file mode 100644
+index 0000000..8037956
+--- /dev/null
++++ b/package/kernel/r8152/patches/101-fix-usb-register-device-driver-7.4.patch
+@@ -0,0 +1,31 @@
++From: OpenWrt 7.4-rc6 port
++Subject: [PATCH] r8152: adapt usb_register_device_driver() to 7.4 API
++
++Linux 7.4 changed usb_register_device_driver() into a macro that takes
++only the driver, dropping the module owner argument:
++
++  #define usb_register_device_driver(new_udriver) \
++          __usb_register_device_driver(new_udriver, THIS_MODULE, KBUILD_MODNAME)
++
++The vendor driver still passes THIS_MODULE explicitly, which fails with:
++
++  r8152.c: error: 'usb_register_device_driver' undeclared
++  r8152.c: error: macro "usb_register_device_driver" passed 2 arguments,
++            but takes just 1
++
++Keep the old call for kernels older than 7.4.
++
++--- a/r8152.c
+++++ b/r8152.c
++@@ -34886,7 +34886,11 @@
++ {
++ 	int ret;
++ 
+++#if LINUX_VERSION_CODE >= KERNEL_VERSION(7, 4, 0)
+++	ret = usb_register_device_driver(&rtl8152_cfgselector_driver);
+++#else
++ 	ret = usb_register_device_driver(&rtl8152_cfgselector_driver, THIS_MODULE);
+++#endif
++ 	if (ret)
++ 		return ret;
++ 	return usb_register(&rtl8152_driver);
 diff --git a/scripts/patch-kernel.sh b/scripts/patch-kernel.sh
 index 0194c4f..9e808ee 100755
 --- a/scripts/patch-kernel.sh
