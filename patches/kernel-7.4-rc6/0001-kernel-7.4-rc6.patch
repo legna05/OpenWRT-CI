@@ -237,6 +237,34 @@ index 0000000..98eadd0
 + 
 + 	if (local->ops->prepare_multicast)
 + 		ret = local->ops->prepare_multicast(&local->hw, mc_list);
+diff --git a/package/kernel/r8101/patches/003-r8101-use-strscpy-instead-of-removed-strncpy.patch b/package/kernel/r8101/patches/003-r8101-use-strscpy-instead-of-removed-strncpy.patch
+new file mode 100644
+index 0000000..7982d8b
+--- /dev/null
++++ b/package/kernel/r8101/patches/003-r8101-use-strscpy-instead-of-removed-strncpy.patch
+@@ -0,0 +1,22 @@
++From: OpenWrt 7.4-rc6 port
++Subject: [PATCH] r8101: replace strncpy() with strscpy()
++
++Linux 7.4 removed strncpy() from the kernel API:
++
++  r8101_n.c: error: implicit declaration of function 'strncpy'
++
++strscpy() has existed since 4.3, so this keeps building on 6.18 too.
++The destination is a fixed-size buffer, and strscpy() always
++NUL-terminates it, which is strictly safer than the old call.
++
++--- a/src/r8101_n.c
+++++ b/src/r8101_n.c
++@@ -3822,7 +3822,7 @@
++ 
++         strcpy(info->driver, MODULENAME);
++         strcpy(info->version, RTL8101_VERSION);
++-        strncpy(info->bus_info, pci_name(tp->pci_dev), sizeof(info->bus_info) - 1);
+++        strscpy(info->bus_info, pci_name(tp->pci_dev), sizeof(info->bus_info));
++         info->regdump_len = R8101_REGS_DUMP_SIZE;
++ }
++ 
 diff --git a/scripts/patch-kernel.sh b/scripts/patch-kernel.sh
 index 0194c4f..9e808ee 100755
 --- a/scripts/patch-kernel.sh
