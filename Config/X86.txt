@@ -3,18 +3,23 @@ CONFIG_TARGET_x86=y
 CONFIG_TARGET_x86_64=y
 #设备列表
 CONFIG_TARGET_ALL_PROFILES=y
-#WIFI驱动
-CONFIG_PACKAGE_kmod-mt7915e=y
-CONFIG_PACKAGE_kmod-mt7921e=y
-CONFIG_PACKAGE_kmod-mt7925e=y
-CONFIG_PACKAGE_kmod-mt7921-common=y
-CONFIG_PACKAGE_kmod-mt792x-common=y
-CONFIG_PACKAGE_kmod-mt7915-firmware=y
-CONFIG_PACKAGE_kmod-mt7916-firmware=y
-CONFIG_PACKAGE_kmod-mt7921-firmware=y
-CONFIG_PACKAGE_kmod-mt7922-firmware=y
-CONFIG_PACKAGE_kmod-mt7925-firmware=y
-CONFIG_PACKAGE_wpad-openssl=y
+#WIFI驱动（x86 软路由默认不启用 WiFi）
+# 关掉 MT79xx 无线网卡驱动与 wpad，可避免编译整棵 mac80211 backports 树
+# （7.4-rc6 与 backports-7.2 存在多处 API 差异，需要额外补丁）。
+# 需要 WiFi 时把下面几行改回 =y 即可。
+# CONFIG_PACKAGE_kmod-mt7915e is not set
+# CONFIG_PACKAGE_kmod-mt7921e is not set
+# CONFIG_PACKAGE_kmod-mt7925e is not set
+# CONFIG_PACKAGE_kmod-mt7921-common is not set
+# CONFIG_PACKAGE_kmod-mt792x-common is not set
+# CONFIG_PACKAGE_kmod-mt7915-firmware is not set
+# CONFIG_PACKAGE_kmod-mt7916-firmware is not set
+# CONFIG_PACKAGE_kmod-mt7921-firmware is not set
+# CONFIG_PACKAGE_kmod-mt7922-firmware is not set
+# CONFIG_PACKAGE_kmod-mt7925-firmware is not set
+# CONFIG_PACKAGE_wpad-openssl is not set
+# CONFIG_PACKAGE_kmod-cfg80211 is not set
+# CONFIG_PACKAGE_kmod-mac80211 is not set
 #组件调整
 CONFIG_GRUB_IMAGES=y
 CONFIG_VMDK_IMAGES=y
