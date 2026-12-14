@@ -46,7 +46,7 @@ index 30557b5..d0e51e3 100644
      $(call KernelPackage/$(1))
      $(call KernelPackage/$(1)/$(BOARD))
 diff --git a/package/kernel/linux/modules/crypto.mk b/package/kernel/linux/modules/crypto.mk
-index c7b782e..d7bbf7a 100644
+index c7b782e..69d33aa 100644
 --- a/package/kernel/linux/modules/crypto.mk
 +++ b/package/kernel/linux/modules/crypto.mk
 @@ -82,8 +82,10 @@ define KernelPackage/crypto-blake2b
@@ -62,7 +62,24 @@ index c7b782e..d7bbf7a 100644
    $(call AddDepends/crypto)
  endef
  
-@@ -944,8 +946,10 @@ define KernelPackage/crypto-sha3
+@@ -326,10 +328,13 @@ define KernelPackage/crypto-ghash
+   TITLE:=GHASH digest CryptoAPI module
+   DEPENDS:=+kmod-crypto-gf128 +kmod-crypto-hash
+   KCONFIG:= \
+-	CONFIG_CRYPTO_GHASH \
++	CONFIG_CRYPTO_GHASH@lt7.4 \
++	CONFIG_CRYPTO_LIB_GF128HASH@ge7.4 \
+ 	CONFIG_CRYPTO_GHASH_ARM_CE
+-  FILES:=$(LINUX_DIR)/crypto/ghash-generic.ko
+-  AUTOLOAD:=$(call AutoLoad,09,ghash-generic)
++  FILES:= \
++	$(LINUX_DIR)/crypto/ghash-generic.ko@lt7.4 \
++	$(LINUX_DIR)/lib/crypto/libgf128hash.ko@ge7.4
++  AUTOLOAD:=$(call AutoLoad,09,ghash-generic@lt7.4 libgf128hash@ge7.4)
+   $(call AddDepends/crypto)
+ endef
+ 
+@@ -944,8 +949,10 @@ define KernelPackage/crypto-sha3
    TITLE:=SHA3 digest CryptoAPI module
    DEPENDS:=+kmod-crypto-hash
    KCONFIG:= CONFIG_CRYPTO_SHA3
@@ -154,10 +171,20 @@ index f9e71f7..4957579 100644
    FILES:=$(LINUX_DIR)/drivers/net/ethernet/amazon/ena/ena.ko
    AUTOLOAD:=$(call AutoLoad,12,ena)
 diff --git a/package/kernel/linux/modules/video.mk b/package/kernel/linux/modules/video.mk
-index a91237d..faf3a5d 100644
+index a91237d..efe9d21 100644
 --- a/package/kernel/linux/modules/video.mk
 +++ b/package/kernel/linux/modules/video.mk
-@@ -734,7 +734,7 @@ define KernelPackage/drm-i915
+@@ -52,7 +52,8 @@ endef
+ 
+ define KernelPackage/acpi-video/x86
+   KCONFIG+=CONFIG_ACPI_WMI
+-  FILES+=$(LINUX_DIR)/drivers/platform/x86/wmi.ko
++  FILES+=$(LINUX_DIR)/drivers/platform/x86/wmi.ko@lt7.4 \
++	$(LINUX_DIR)/drivers/platform/wmi/wmi.ko@ge7.4
+   AUTOLOAD:=$(call AutoProbe,wmi video)
+ endef
+ 
+@@ -734,7 +735,7 @@ define KernelPackage/drm-i915
  	video-support +kmod-backlight +kmod-drm-ttm \
  	+kmod-drm-ttm-helper +kmod-drm-kms-helper +kmod-i2c-algo-bit +i915-firmware-dmc \
  	+kmod-drm-display-helper +kmod-drm-buddy +kmod-acpi-video \
@@ -166,7 +193,7 @@ index a91237d..faf3a5d 100644
    KCONFIG:=CONFIG_DRM_I915 \
  	CONFIG_DRM_I915_CAPTURE_ERROR=y \
  	CONFIG_DRM_I915_COMPRESS_ERROR=y \
-@@ -759,7 +759,9 @@ define KernelPackage/drm-i915
+@@ -759,7 +760,9 @@ define KernelPackage/drm-i915
  	CONFIG_DRM_I915_USERFAULT_AUTOSUSPEND=250 \
  	CONFIG_DRM_I915_USERPTR=y \
  	CONFIG_DRM_I915_WERROR=n
