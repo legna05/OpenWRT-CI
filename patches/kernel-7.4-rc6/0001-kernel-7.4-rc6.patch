@@ -35635,10 +35635,10 @@ index 0000000..202c076
 + 	 * being combined. Only in this way we can allow the switch can parse
 diff --git a/target/linux/generic/pending-7.4/710-bridge-add-knob-for-filtering-rx-tx-BPDU-pack.patch b/target/linux/generic/pending-7.4/710-bridge-add-knob-for-filtering-rx-tx-BPDU-pack.patch
 new file mode 100644
-index 0000000..b014046
+index 0000000..423f9af
 --- /dev/null
 +++ b/target/linux/generic/pending-7.4/710-bridge-add-knob-for-filtering-rx-tx-BPDU-pack.patch
-@@ -0,0 +1,173 @@
+@@ -0,0 +1,185 @@
 +From: Felix Fietkau <nbd@nbd.name>
 +Date: Fri, 27 Aug 2021 12:22:32 +0200
 +Subject: [PATCH] bridge: add knob for filtering rx/tx BPDU packets on a port
@@ -35812,6 +35812,18 @@ index 0000000..b014046
 + 		nla_nest_cancel(skb, protinfo);
 + 		goto nla_put_failure;
 + 	}
++
++--- a/net/core/rtnetlink.c
+++++ b/net/core/rtnetlink.c
++@@ -63,7 +63,7 @@
++ #include "dev.h"
++ 
++ #define RTNL_MAX_TYPE		50
++-#define RTNL_SLAVE_MAX_TYPE	45
+++#define RTNL_SLAVE_MAX_TYPE	46
++ 
++ struct rtnl_link {
++ 	rtnl_doit_func		doit;
 diff --git a/target/linux/generic/pending-7.4/713-net-phy-c45-check-validity-of-10GbE-link-partner.patch b/target/linux/generic/pending-7.4/713-net-phy-c45-check-validity-of-10GbE-link-partner.patch
 new file mode 100644
 index 0000000..eec44b5
