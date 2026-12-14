@@ -41262,10 +41262,10 @@ index ebc65fd..656d1a3 100644
  
 diff --git a/target/linux/x86/config-7.4 b/target/linux/x86/config-7.4
 new file mode 100644
-index 0000000..6be16b1
+index 0000000..221f24e
 --- /dev/null
 +++ b/target/linux/x86/config-7.4
-@@ -0,0 +1,1110 @@
+@@ -0,0 +1,1125 @@
 +# CONFIG_60XX_WDT is not set
 +# CONFIG_64BIT is not set
 +# CONFIG_ACPI is not set
@@ -42376,6 +42376,21 @@ index 0000000..6be16b1
 +# CONFIG_CONFIG_ZSTD_COMMON is not set
 +# CONFIG_RDC321X_WDT is not set
 +CONFIG_RTC_HCTOSYS_TIME32_LIMIT=y
++# PVE/KVM 等虚拟化平台需要：virtio-scsi 磁盘与 virtio 网卡必须在
++# 内核里内建（OpenWrt x86 没有 initramfs，模块形式无法挂载根分区）
++CONFIG_VIRTIO=y
++CONFIG_VIRTIO_PCI=y
++CONFIG_VIRTIO_PCI_LEGACY=y
++CONFIG_VIRTIO_BLK=y
++CONFIG_VIRTIO_SCSI=y
++CONFIG_VIRTIO_NET=y
++CONFIG_VIRTIO_CONSOLE=y
++CONFIG_VIRTIO_BALLOON=y
++CONFIG_SCSI_VIRTIO=y
++CONFIG_HW_RANDOM_VIRTIO=y
++CONFIG_BALLOON_MIGRATION=y
++# CONFIG_NSM is not set
++# CONFIG_VIRTIO_DEBUG is not set
 diff --git a/target/linux/x86/modules.mk b/target/linux/x86/modules.mk
 index 2908e5e..944148c 100644
 --- a/target/linux/x86/modules.mk
