@@ -1,3 +1,19 @@
+diff --git a/include/kernel.mk b/include/kernel.mk
+index 30557b5..d0e51e3 100644
+--- a/include/kernel.mk
++++ b/include/kernel.mk
+@@ -212,7 +212,10 @@ define KernelPackage
+     SECTION:=kernel
+     CATEGORY:=Kernel modules
+     EXTRA_DEPENDS:=kernel (=$(subst -rc,_rc,$(LINUX_VERSION))~$(LINUX_VERMAGIC)-r$(LINUX_RELEASE))
+-    VERSION:=$(subst -rc,_rc,$(LINUX_VERSION))$(if $(PKG_VERSION),.$(PKG_VERSION))-r$(if $(PKG_RELEASE),$(PKG_RELEASE),$(LINUX_RELEASE))
++    # apk 要求 "_rcN" 必须是版本的最后一段；带 -rc 的内核（如 7.4-rc6）
++    # 直接拼接 PKG_VERSION 会得到 7.4_rc6.7.2-r5 这种非法版本号。
++    # 这里把 -rcN 拆出来放到末尾：7.4.7.2_rc6-r5。
++    VERSION:=$(if $(findstring -rc,$(LINUX_VERSION)),$(firstword $(subst -, ,$(LINUX_VERSION))),$(LINUX_VERSION))$(if $(PKG_VERSION),.$(PKG_VERSION))$(if $(findstring -rc,$(LINUX_VERSION)),_rc$(patsubst rc%,%,$(lastword $(subst -, ,$(LINUX_VERSION)))))-r$(if $(PKG_RELEASE),$(PKG_RELEASE),$(LINUX_RELEASE))
+     PKGFLAGS:=$(PKGFLAGS)
+     $(call KernelPackage/$(1))
+     $(call KernelPackage/$(1)/$(BOARD))
 diff --git a/package/kernel/linux/modules/crypto.mk b/package/kernel/linux/modules/crypto.mk
 index c7b782e..d7bbf7a 100644
 --- a/package/kernel/linux/modules/crypto.mk
@@ -158,6 +174,69 @@ index 0000000..0f6fceb
 + 
 + 	return NOTIFY_OK;
 + }
+diff --git a/package/kernel/mac80211/patches/subsys/901-cfg80211-include-hex.h-for-mac_pton-on-7.4.patch b/package/kernel/mac80211/patches/subsys/901-cfg80211-include-hex.h-for-mac_pton-on-7.4.patch
+new file mode 100644
+index 0000000..ddfd494
+--- /dev/null
++++ b/package/kernel/mac80211/patches/subsys/901-cfg80211-include-hex.h-for-mac_pton-on-7.4.patch
+@@ -0,0 +1,23 @@
++From: OpenWrt 7.4-rc6 port
++Subject: [PATCH] cfg80211: include <linux/hex.h> for mac_pton() on 7.4+
++
++Linux 7.4 moved mac_pton() from <linux/etherdevice.h> to <linux/hex.h>.
++OpenWrt's MAC-address-change patch adds mac_pton() usage to net/wireless/
++sysfs.c, which now fails to compile with:
++
++  net/wireless/sysfs.c: error: implicit declaration of function 'mac_pton'
++
++Include hex.h only on 7.4+ so older kernels keep building.
++
++--- a/net/wireless/sysfs.c
+++++ b/net/wireless/sysfs.c
++@@ -8,6 +8,9 @@
++  * Copyright (C) 2020-2021, 2023-2024 Intel Corporation
++  */
++ 
+++#if LINUX_VERSION_IS_GEQ(7, 4, 0)
+++#include <linux/hex.h>
+++#endif
++ #include <linux/device.h>
++ #include <linux/module.h>
++ #include <linux/netdevice.h>
+diff --git a/package/kernel/mac80211/patches/subsys/902-mac80211-use-netdev_hw_addr_list_count-on-7.4.patch b/package/kernel/mac80211/patches/subsys/902-mac80211-use-netdev_hw_addr_list_count-on-7.4.patch
+new file mode 100644
+index 0000000..98eadd0
+--- /dev/null
++++ b/package/kernel/mac80211/patches/subsys/902-mac80211-use-netdev_hw_addr_list_count-on-7.4.patch
+@@ -0,0 +1,28 @@
++From: OpenWrt 7.4-rc6 port
++Subject: [PATCH] mac80211: use netdev_hw_addr_list_count() on 7.4+
++
++Linux 7.4 renamed the 'count' member of struct netdev_hw_addr_list to
++'_count' and exposes it through netdev_hw_addr_list_count().
++
++driver-ops.h accesses mc_list->count directly and fails to compile:
++
++  net/mac80211/driver-ops.h: error: 'struct netdev_hw_addr_list' has
++  no member named 'count'; did you mean '_count'?
++
++Use the accessor, which exists on older kernels too, guarded by
++LINUX_VERSION_IS_GEQ() for clarity.
++
++--- a/net/mac80211/driver-ops.h
+++++ b/net/mac80211/driver-ops.h
++@@ -187,7 +187,11 @@
++ {
++ 	u64 ret = 0;
++ 
+++#if LINUX_VERSION_IS_GEQ(7, 4, 0)
+++	trace_drv_prepare_multicast(local, netdev_hw_addr_list_count(mc_list));
+++#else
++ 	trace_drv_prepare_multicast(local, mc_list->count);
+++#endif
++ 
++ 	if (local->ops->prepare_multicast)
++ 		ret = local->ops->prepare_multicast(&local->hw, mc_list);
 diff --git a/scripts/patch-kernel.sh b/scripts/patch-kernel.sh
 index 0194c4f..9e808ee 100755
 --- a/scripts/patch-kernel.sh
