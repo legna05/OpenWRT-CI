@@ -130,6 +130,34 @@ index a91237d..faf3a5d 100644
    AUTOLOAD:=$(call AutoProbe,i915)
  endef
  
+diff --git a/package/kernel/mac80211/patches/subsys/900-cfg80211-fix-wireless_nlevent_flush-arg-for-7.4.patch b/package/kernel/mac80211/patches/subsys/900-cfg80211-fix-wireless_nlevent_flush-arg-for-7.4.patch
+new file mode 100644
+index 0000000..0f6fceb
+--- /dev/null
++++ b/package/kernel/mac80211/patches/subsys/900-cfg80211-fix-wireless_nlevent_flush-arg-for-7.4.patch
+@@ -0,0 +1,22 @@
++From: OpenWrt 7.4-rc6 port
++Subject: [PATCH] cfg80211: pass struct net * to wireless_nlevent_flush() on 7.4+
++
++Linux 7.4 changed wireless_nlevent_flush() to take a struct net * argument.
++backports-7.2 still calls it without arguments and fails to compile.
++
++Keep the old call for kernels older than 7.4.
++
++--- a/net/wireless/core.c
+++++ b/net/wireless/core.c
++@@ -1849,7 +1849,11 @@
++ 		return NOTIFY_DONE;
++ 	}
++ 
+++#if LINUX_VERSION_IS_GEQ(7, 4, 0)
+++	wireless_nlevent_flush(dev_net(dev));
+++#else
++ 	wireless_nlevent_flush();
+++#endif
++ 
++ 	return NOTIFY_OK;
++ }
 diff --git a/scripts/patch-kernel.sh b/scripts/patch-kernel.sh
 index 0194c4f..9e808ee 100755
 --- a/scripts/patch-kernel.sh
