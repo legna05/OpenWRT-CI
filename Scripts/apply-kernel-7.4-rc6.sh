@@ -31,6 +31,13 @@ set -euo pipefail
 
 KERNEL_VER=7.4
 KERNEL_RC=rc6
+# 内核上报给 uname()//proc/version 的 release 字符串。
+# 必须是 "7.4.0-rc6" 而不是 "7.4-rc6"：honk-core 与 aya 解析版本时按 '.' 切分并
+# 要求每段是纯数字，"7.4-rc6" 的 "4-rc6" 解析失败，会让 honk-core 直接 fatal
+# （cannot determine kernel version）、让 aya 判不出 >=6.6 而退回 netcls 路径
+# （Parent Qdisc doesn't exists）。OpenWrt 的 LINUX_VERSION = KERNEL_PATCHVER + 后缀，
+# 所以后缀写成 ".0-rc6"。详见 Scripts/README-kernel-release.md
+KERNEL_RELEASE=7.4.0-rc6
 KERNEL_NAME=linux-${KERNEL_VER}-${KERNEL_RC}
 KERNEL_74_TARGETS=${KERNEL_74_TARGETS:-x86}
 
@@ -86,21 +93,39 @@ apply_kernel_patch() {
 	echo "    已应用 $(basename "$KERNEL_74_PATCH")"
 }
 
+# 把 target/linux/generic/kernel-7.4 里的 LINUX_VERSION 后缀改成 .0-rc6，
+# 让内核上报 7.4.0-rc6（原因见文件头的 KERNEL_RELEASE 注释）。
+set_linux_version() {
+	local details=$WRT/target/linux/generic/kernel-$KERNEL_VER
+	[ -f "$details" ] || { echo "error: 没有 $details" >&2; return 1; }
+	# LINUX_VERSION = KERNEL_PATCHVER + 后缀，后缀本身以 '.' 开头（.0-rc6）
+	local want_suffix="${KERNEL_RELEASE#"$KERNEL_VER"}"
+	if grep -qx "LINUX_VERSION-$KERNEL_VER = $want_suffix" "$details"; then
+		echo "    LINUX_VERSION 已是 $KERNEL_VER$want_suffix"
+		return 0
+	fi
+	sed -i "/^LINUX_VERSION-$KERNEL_VER = /d" "$details"
+	# 旧的 7.4-rc6 哈希键在改名后不再被引用，一并清掉避免误读
+	sed -i "/^LINUX_KERNEL_HASH-$KERNEL_VER-$KERNEL_RC = /d" "$details"
+	printf 'LINUX_VERSION-%s = %s\n' "$KERNEL_VER" "$want_suffix" >> "$details"
+	echo "    LINUX_VERSION-$KERNEL_VER = $want_suffix（内核上报 $KERNEL_RELEASE）"
+}
+
 # 按 CI 实际下载到的源码包回填 sha256，避免不同镜像/codeload 打包差异导致哈希不匹配。
 refresh_kernel_hash() {
-	local tarball=$WRT/dl/linux-$KERNEL_VER-$KERNEL_RC.tar.gz
+	local tarball=$WRT/dl/linux-$KERNEL_RELEASE.tar.gz
 	local details=$WRT/target/linux/generic/kernel-$KERNEL_VER
 	[ -s "$tarball" ] || { echo "    dl/ 里没有源码包，保留仓库内记录的 sha256"; return 0; }
 	local sha
 	sha=$(sha256sum "$tarball" | cut -d' ' -f1)
 	local old
-	old=$(grep -oP "^LINUX_KERNEL_HASH-$KERNEL_VER-$KERNEL_RC = \K\S*" "$details" 2>/dev/null || true)
+	old=$(grep -oP "^LINUX_KERNEL_HASH-$KERNEL_RELEASE = \K\S*" "$details" 2>/dev/null || true)
 	if [ "$old" = "$sha" ]; then
 		echo "    sha256 一致：$sha"
 		return 0
 	fi
-	sed -i "/^LINUX_KERNEL_HASH-$KERNEL_VER-$KERNEL_RC =/d" "$details"
-	printf 'LINUX_KERNEL_HASH-%s-%s = %s\n' "$KERNEL_VER" "$KERNEL_RC" "$sha" >> "$details"
+	sed -i "/^LINUX_KERNEL_HASH-$KERNEL_RELEASE =/d" "$details"
+	printf 'LINUX_KERNEL_HASH-%s = %s\n' "$KERNEL_RELEASE" "$sha" >> "$details"
 	echo "    sha256 已按实际源码包回填：$sha"
 }
 
@@ -124,6 +149,7 @@ TARGET=$(resolve_target)
 if is_enabled "$TARGET"; then
 	echo "启用 Linux $KERNEL_VER-$KERNEL_RC（TARGET=$TARGET, CONFIG=${WRT_CONFIG:-?}）"
 	apply_kernel_patch
+	set_linux_version
 	refresh_kernel_hash
 	verify_result
 else

@@ -1,5 +1,23 @@
 # Linux 7.4-rc6 for x86/64
 
+## 版本号：7.4.0-rc6（不是 7.4-rc6）
+
+内核实际源码是 `v7.4-rc6`，但**上报给 `uname()`/`/proc/version` 的 release 字符串
+被改成 `7.4.0-rc6`**：
+
+- OpenWrt 的 `LINUX_VERSION = KERNEL_PATCHVER + LINUX_VERSION-7.4`，
+  `include/kernel.mk` 里 `KERNELRELEASE=$(LINUX_VERSION)`，所以本文件里的
+  `LINUX_VERSION-7.4 = .0-rc6` 决定内核怎么自我介绍；
+- 原值 `-rc6` 会得到 `7.4-rc6`，honk-core 与 aya 解析版本时按 `.` 切分并要求每段
+  纯数字，`"4-rc6"` 解析失败 → honk-core 直接退出
+  （`cannot determine kernel version`），aya 判不出 `>=6.6` 而退回 netlink clsact
+  路径（`Parent Qdisc doesn't exists`）；
+- `7.4.0-rc6` 两个解析器都能得到 `(7, 4, 0)`，语义上也没丢掉 `-rc6`；
+- `LINUX_SOURCE = linux-$(LINUX_VERSION).tar.gz`，所以 CI 会把源码包重打包成
+  `linux-7.4.0-rc6.tar.gz` 并把顶层目录一起改名（`Kernel/Prepare` 直接解包、
+  不重命名目录）。sha256 由 `Scripts/apply-kernel-7.4-rc6.sh` 实测后写进
+  `LINUX_KERNEL_HASH-7.4.0-rc6`。
+
 ## 机制
 
 不再使用上游的 `CONFIG_TESTING_KERNEL` 试探机制，而是**直接把目标的

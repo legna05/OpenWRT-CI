@@ -303,15 +303,37 @@ jobs:
             rm -f "$GITHUB_WORKSPACE/dl/linux-$KVER.tar.gz"
           done
           test -s "$GITHUB_WORKSPACE/dl/linux-$KVER.tar.gz"
-          sha256sum "$GITHUB_WORKSPACE/dl/linux-$KVER.tar.gz"
-          cp -f "$GITHUB_WORKSPACE/dl/linux-$KVER.tar.gz" ./wrt/dl/
+
+          # 内核上报的 release 必须是 7.4.0-rc6 而不是 7.4-rc6：
+          # honk-core 与 aya 解析版本号时按 '.' 切分并要求每段是纯数字，
+          # "7.4-rc6" 的 "4-rc6" 解析失败会让 honk-core 直接退出
+          # （cannot determine kernel version），并让 aya 退回 netlink clsact 路径
+          # （Parent Qdisc doesn't exists）。OpenWrt 的 LINUX_VERSION 由
+          # Scripts/apply-kernel-7.4-rc6.sh 改成 7.4.0-rc6，源码包名与解包后的
+          # 顶层目录必须跟着改，否则 Kernel/Prepare 找不到 linux-7.4.0-rc6/。
+          KREL=7.4.0-rc6
+          if [ "$KVER" != "$KREL" ]; then
+            echo "重打包：linux-$KVER.tar.gz → linux-$KREL.tar.gz（顶层目录改名）"
+            rm -rf "$RUNNER_TEMP/krepack"
+            mkdir -p "$RUNNER_TEMP/krepack"
+            tar -xzf "$GITHUB_WORKSPACE/dl/linux-$KVER.tar.gz" -C "$RUNNER_TEMP/krepack"
+            mv "$RUNNER_TEMP/krepack/linux-$KVER" "$RUNNER_TEMP/krepack/linux-$KREL"
+            tar -cf - -C "$RUNNER_TEMP/krepack" "linux-$KREL" | gzip -1 > "$GITHUB_WORKSPACE/dl/linux-$KREL.tar.gz"
+            rm -rf "$RUNNER_TEMP/krepack"
+            test -s "$GITHUB_WORKSPACE/dl/linux-$KREL.tar.gz"
+          fi
+
+          sha256sum "$GITHUB_WORKSPACE/dl/linux-$KREL.tar.gz"
+          cp -f "$GITHUB_WORKSPACE/dl/linux-$KREL.tar.gz" ./wrt/dl/
 
       - name: Upload Kernel Tarball (7.4-rc6)
         if: ${{ !inputs.WRT_TEST && always() }}
         uses: actions/upload-artifact@v4
         with:
           name: kernel-${{env.WRT_TARGET}}-7.4-rc6
-          path: ${{ github.workspace }}/dl/linux-7.4-rc6.tar.gz
+          path: |
+            ${{ github.workspace }}/dl/linux-7.4.0-rc6.tar.gz
+            ${{ github.workspace }}/dl/linux-7.4-rc6.tar.gz
           if-no-files-found: warn
           retention-days: 3
 

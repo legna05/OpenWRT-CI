@@ -11,8 +11,10 @@ set -euo pipefail
 
 KERNEL_VER=7.4
 KERNEL_RC=rc6
+# 仓库里存放记录的目录名保持不变
 KERNEL_NAME=linux-${KERNEL_VER}-${KERNEL_RC}
-VERSION=$KERNEL_VER-$KERNEL_RC
+# 内核实际上报的 release / 源码包名：7.4.0-rc6（不是 7.4-rc6，见 apply 脚本注释）
+VERSION=7.4.0-${KERNEL_RC}
 
 PARENT_DIR=${GITHUB_WORKSPACE:-$(cd "$(dirname "$0")/.." && pwd)}
 FILE=$PARENT_DIR/kernel/$KERNEL_NAME/kernel-$KERNEL_VER
