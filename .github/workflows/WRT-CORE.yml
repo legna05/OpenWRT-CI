@@ -186,6 +186,16 @@ jobs:
       - name: Diy Step 1
         run: $GITHUB_WORKSPACE/Scripts/diy_p1.sh
 
+      - name: Install Honk Feed
+        env:
+          WRT: ${{ github.workspace }}/wrt
+          WRT_TARGET: ${{ env.WRT_TARGET }}
+        run: |
+          # honk（kenzok8/openwrt-honk）：源码进 package/、选项并进 Config/HONK.txt、
+          # uci-defaults 进 files/、7.4 目标配置里关掉用不到的 act_*
+          chmod +x $GITHUB_WORKSPACE/Scripts/honk.sh
+          $GITHUB_WORKSPACE/Scripts/honk.sh
+
       - name: Update Feeds
         run: |
           cd ./wrt/
@@ -245,10 +255,24 @@ jobs:
               ;;
           esac
 
+          # 按平台拼接的配置里不含 honk，这里补上（honk 源码由 Install Honk Feed 放入 package/）
+          cat "$GITHUB_WORKSPACE/Config/HONK.txt" >> .config
+
           $GITHUB_WORKSPACE/Scripts/Settings.sh
           $GITHUB_WORKSPACE/.github/scripts/prepare-build-host.sh
 
           make defconfig -j$(nproc) && make clean -j$(nproc)
+
+      - name: Prepare Honk Kernel Config (honk 内核选项)
+        if: ${{ !inputs.WRT_TEST }}
+        env:
+          WRT: ${{ github.workspace }}/wrt
+          WRT_TARGET: ${{ env.WRT_TARGET }}
+          WRT_PACKAGE: ${{ inputs.WRT_PACKAGE }}
+        run: |
+          # honk 依赖 kmod-sched-core/_bpf/nft-queue/veth，且需要内核自带 BTF；
+          # 在 defconfig 之后按选中情况写入 .config 并核对
+          $GITHUB_WORKSPACE/Scripts/honk.sh sysconfig
 
       - name: Prepare Rust Toolchain
         if: ${{ !inputs.WRT_TEST }}
@@ -307,6 +331,11 @@ jobs:
         run: |
           cd ./wrt/
 
+          # honk / doona 的预编译归档先单独拉一遍，失败只告警，最终仍由 make download 兜底
+          if [ -d package/honk ]; then
+            HONK_DIR="$GITHUB_WORKSPACE/honk" $GITHUB_WORKSPACE/Scripts/honk.sh download || true
+          fi
+
           make download -j$(nproc)
 
       - name: Compile Firmware
@@ -327,6 +356,20 @@ jobs:
 
           make -j$(nproc) BUILD_TIME_LOG="$GITHUB_WORKSPACE/build-reports/parallel.tsv" || \
             make -j1 V=s BUILD_TIME_LOG="$GITHUB_WORKSPACE/build-reports/serial.tsv"
+
+      - name: Check Honk Kernel Options (honk 内核选项自检)
+        if: ${{ !inputs.WRT_TEST && always() }}
+        continue-on-error: true
+        env:
+          WRT: ${{ github.workspace }}/wrt
+        run: |
+          # 内核 .config 此时才生成：核对 honk 依赖的选项确实是 m/y。
+          # 缺项在这里直接报出来，而不是等 kmod-sched-* 打包时才失败。
+          if [ -x "$GITHUB_WORKSPACE/wrt/.honk-kconfig-check" ]; then
+            "$GITHUB_WORKSPACE/wrt/.honk-kconfig-check"
+          else
+            echo "::warning::没有 .honk-kconfig-check（sysconfig 未运行，或本次没选 honk）"
+          fi
 
       - name: Collect Build Reports
         if: ${{ !inputs.WRT_TEST && always() }}

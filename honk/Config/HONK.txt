@@ -1,0 +1,6 @@
+# honk（kenzok8/openwrt-honk）插件：只负责把包选上。
+# 内核选项（sched/cls/act、BTF、kprobes）由 Scripts/honk.sh sysconfig 在
+# defconfig 之后写入 .config，不需要在这里重复声明。
+CONFIG_PACKAGE_honk=y
+CONFIG_PACKAGE_luci-app-honk=y
+CONFIG_PACKAGE_luci-i18n-honk-zh-cn=y

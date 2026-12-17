@@ -1,0 +1,43 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+#
+# honk 首次启动引导（uci-defaults，只在首次开机/首次安装时执行一次）。
+#
+# honk 自带的 /etc/uci-defaults/90-honk-boot 做 BTF 自检并 enable 服务，
+# 但 honk.main.enabled 默认是 0，装好后不会自己起来，需要在 LuCI 里引导一次。
+# 固件里如果带了 /etc/honk-ci-defaults，就按它写 uci 配置再启动。
+#
+# /etc/honk-ci-defaults 格式（每行一条 uci 动作，参数用空格分隔，# 开头为注释）：
+#   set honk.main.enabled 1
+#   set honk.main.lan br-lan
+#   set honk.main.max_udp_sessions 4096
+#   commit honk
+
+[ -n "${IPKG_INSTROOT:-}" ] && exit 0
+[ -x /usr/bin/honk-core ] || exit 0
+
+# 内核没有 BTF 时 honk-core 会拒绝启动，这里如实提示，不要假装成功
+if [ ! -r /sys/kernel/btf/vmlinux ] && [ ! -r /usr/lib/debug/boot/vmlinux ]; then
+	logger -t honk-ci "kernel has no BTF (no /sys/kernel/btf/vmlinux), honk-core will refuse to start"
+fi
+
+if [ -f /etc/honk-ci-defaults ]; then
+	while read -r cmd key value; do
+		case "$cmd" in
+			''|'#'*) continue ;;
+			set)		uci set "$key" "${value:-1}" ;;
+			add_list)	uci add_list "$key" "$value" ;;
+			delete)		uci delete "$key" ;;
+			commit)		uci commit "$key" ;;
+			*)		logger -t honk-ci "honk-ci-defaults: unsupported action '$cmd'" ;;
+		esac
+	done < /etc/honk-ci-defaults
+fi
+
+# 配置里开了才启动，否则保持关闭，交给 LuCI 概览页的首次引导
+if [ "$(uci -q get honk.main.enabled)" = "1" ]; then
+	uci -q commit honk
+	/etc/init.d/honk restart >/dev/null 2>&1 || true
+fi
+
+exit 0
